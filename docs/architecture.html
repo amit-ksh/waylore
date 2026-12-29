@@ -19,7 +19,7 @@ pre{background:var(--surface);border:1px solid var(--line);border-radius:var(--r
 <body>
 <main class="wrap">
 <h1>Architecture</h1>
-<p class="lede">One responsive web app. Convex holds the data, queues every web search and updates screens live, so keys never reach the browser. This describes the app as built; it has not yet run against the real outside services.</p>
+<p class="lede">One responsive web app. Convex holds the data, queues every web search and updates screens live, so keys never reach the browser. This describes the app as built and run against the real services.</p>
 
 <h2>System</h2>
 <div class="sys">
@@ -29,7 +29,7 @@ pre{background:var(--surface);border:1px solid var(--line);border-radius:var(--r
     <div class="node"><strong>Mic, camera, location</strong>Asked for only when used</div>
     <div class="node"><strong>Sentry browser SDK</strong>Errors and traces</div>
   </div></div>
-  <div class="arrow">↕ live queries, mutations · exploring needs no sign-in; saving uses WorkOS AuthKit, or a guest identity until it is configured</div>
+  <div class="arrow">↕ live queries, mutations · exploring needs no sign-in; saving uses WorkOS AuthKit</div>
   <div class="tier"><b>Convex</b><div class="nodes">
     <div class="node"><strong>Queries and mutations</strong>Cities, trips, votes, quests, check-ins</div>
     <div class="node"><strong>Workpool</strong>Background search queue with a parallel limit</div>

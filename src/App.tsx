@@ -26,7 +26,8 @@ export default function App({ connected }: { connected: boolean }) {
     );
   const query = new URLSearchParams(location.search);
   if (page === "explore") return <Explore city={query.get("city") ?? ""} />;
-  if (page === "trips") return <Trips />;
+  // "callback" is where WorkOS returns after sign-in.
+  if (page === "trips" || page === "callback") return <Trips />;
   if (page === "trip" && id) return <Trip key={id} tripId={id} tab={query.get("tab") ?? "crew"} />;
   if (page === "join" && id) return <Join code={id} />;
   return <Landing />;

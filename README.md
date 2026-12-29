@@ -37,7 +37,7 @@ npx convex run check:services
 | WorkOS client ID | Visitors use a guest identity tied to their browser |
 | Sentry DSN | No error reporting |
 
-**WorkOS:** paste your client ID into `convex/lib/publicConfig.ts` and add your app's address as a redirect URI in WorkOS. Guest access then switches off.
+**WorkOS:** sign-in is on, using the client ID in `convex/lib/publicConfig.ts`. Add `<your app's address>/callback` as a redirect URI, and the address as an allowed origin, in that WorkOS environment (`http://localhost:5173/callback` for local use). Exploring needs no sign-in. Empty the ID to use guest identities instead.
 
 **Sentry in the browser:** set `VITE_SENTRY_DSN` in `.env.local`.
 
@@ -90,7 +90,7 @@ npx convex env set GEOAPIFY_API_KEY stub         # and the same for FIRECRAWL, F
 npm run test:e2e                                 # terminal 2
 ```
 
-For the two-person browser walkthrough (needs Microsoft Edge), also run `node tests/e2e/stub.mjs` and `npx vite --port 5173`, then `node tests/ui/walk.mjs`.
+For the two-person browser walkthrough (needs Microsoft Edge), also run `node tests/e2e/stub.mjs` and `VITE_GUEST_ONLY=1 npx vite --port 5173`, then `node tests/ui/walk.mjs`. Tests cannot sign in to WorkOS, so they use guest identities; the server allows those only while `SERVICES_STUB_URL` is set.
 
 Afterwards remove the stub settings with `npx convex env remove SERVICES_STUB_URL` and set your real keys.
 

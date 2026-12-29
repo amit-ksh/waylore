@@ -10,15 +10,15 @@
 - **Components:** @convex-dev/action-cache, @convex-dev/rate-limiter, @convex-dev/workpool
 - **Partner stack:** convex, workos, firecrawl, assemblyai, sentry
 - **Convex features:** schema, indexes, queries, mutations, actions, internal functions, scheduled functions, file storage, realtime queries, components
-- **Auth:** WorkOS (off until a client ID is set; a device-bound guest identity is on by default)
+- **Auth:** WorkOS
 - **AI models:** accounts/fireworks/models/glm-5p3-flash (Fireworks, changeable with `FIREWORKS_MODEL`); AssemblyAI assemblyai-stt-3-7 / universal-2 (speech)
 - **Started:** 2026-12-29T11:45:07Z
-- **Last updated:** 2026-12-29T12:13:03Z
+- **Last updated:** 2026-12-29T12:50:11Z
 
 ## Partner evidence
 
 - **Convex:** schema, live queries, mutations, actions, file storage, a search queue, cache and daily limits (`convex/schema.ts`, `convex/convex.config.ts`, `convex/pipeline.ts`, `convex/trips.ts`)
-- **WorkOS:** AuthKit sign-in, optional and off by default until the client ID is filled in (`convex/auth.config.ts`, `convex/lib/publicConfig.ts`, `src/main.tsx`, `src/session.tsx`)
+- **WorkOS:** AuthKit sign-in to plan, save and check in; exploring is open to all (`convex/auth.config.ts`, `convex/lib/publicConfig.ts`, `src/main.tsx`, `src/session.tsx`)
 - **Firecrawl:** searches the web and reads pages for ideas, events and guide answers (`convex/lib/services.ts`, `convex/external.ts`)
 - **AssemblyAI:** turns spoken wishes and questions into text, then deletes the recording and the transcript (`convex/voice.ts`)
 - **Sentry:** error capture in the React app and reports from failed background jobs, both off until a DSN is set (`src/main.tsx`, `convex/lib/report.ts`)
@@ -53,3 +53,9 @@ realistic number of places. Unreadable model replies are no longer cached, side
 quests and the place list mix kinds, and an accessibility audit is now part of
 the browser walkthrough (`convex/lib/services.ts`, `convex/lib/planner.ts`,
 `tests/ui/walk.mjs`).
+
+### 2026-12-29 - working tree
+First run against the real services. Fixed a name check that rejected every web
+idea on long pages, gave events their own dated search, tightened map places and
+pins, and turned on WorkOS sign-in (`convex/lib/ideas.ts`,
+`convex/lib/services.ts`, `convex/check.ts`, `convex/lib/publicConfig.ts`).

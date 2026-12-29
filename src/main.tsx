@@ -12,6 +12,8 @@ import App from "./App";
 import { GuestSession, WorkosSession } from "./session";
 import "./theme.css";
 
+// The browser walkthrough cannot sign in, so it starts the dev server with VITE_GUEST_ONLY=1.
+const workosId = import.meta.env.VITE_GUEST_ONLY === "1" ? "" : WORKOS_CLIENT_ID;
 const url = import.meta.env.VITE_CONVEX_URL as string | undefined;
 const dsn = import.meta.env.VITE_SENTRY_DSN as string | undefined;
 if (dsn) Sentry.init({ dsn, integrations: [Sentry.browserTracingIntegration()], tracesSampleRate: 0.2 });
@@ -27,7 +29,7 @@ function providers(children: React.ReactNode) {
     mutationCache: new MutationCache({ onError: (e) => Sentry.captureMessage(e instanceof Error ? e.message : String(e), "warning") }),
   });
   bridge.connect(client);
-  if (!WORKOS_CLIENT_ID)
+  if (!workosId)
     return (
       <ConvexProvider client={convex}>
         <QueryClientProvider client={client}>
@@ -37,7 +39,15 @@ function providers(children: React.ReactNode) {
     );
   return (
     // devMode keeps the refresh token in local storage, needed without a custom WorkOS domain.
-    <AuthKitProvider clientId={WORKOS_CLIENT_ID} redirectUri={location.origin} devMode>
+    <AuthKitProvider
+      clientId={workosId}
+      redirectUri={`${location.origin}/callback`}
+      onRedirectCallback={() => {
+        history.replaceState(null, "", "/trips");
+        dispatchEvent(new PopStateEvent("popstate"));
+      }}
+      devMode
+    >
       <ConvexProviderWithAuthKit client={convex} useAuth={useAuth}>
         <QueryClientProvider client={client}>
           <WorkosSession>{children}</WorkosSession>

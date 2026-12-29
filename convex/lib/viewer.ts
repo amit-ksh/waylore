@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import type { Id } from "../_generated/dataModel";
-import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { env, type MutationCtx, type QueryCtx } from "../_generated/server";
 import { WORKOS_CLIENT_ID } from "./publicConfig";
 
 /** A random secret kept by the browser, used only while WorkOS is not configured. */
@@ -9,7 +9,8 @@ export const guest = v.optional(v.string());
 export async function viewerKey(ctx: { auth: QueryCtx["auth"] }, secret?: string): Promise<string | null> {
   const identity = await ctx.auth.getUserIdentity();
   if (identity) return identity.tokenIdentifier;
-  if (WORKOS_CLIENT_ID || !secret || secret.length < 32) return null;
+  // Automated tests cannot sign in to WorkOS, so guests are also allowed while the test stub is set.
+  if ((WORKOS_CLIENT_ID && !env.SERVICES_STUB_URL) || !secret || secret.length < 32) return null;
   const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret));
   return `guest:${[...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
 }
