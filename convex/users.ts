@@ -6,7 +6,9 @@ export const me = query({
   args: { guest },
   handler: async (ctx, args) => {
     const user = await viewer(ctx, args.guest);
-    return user ? { name: user.name } : null;
+    if (!user) return null;
+    const trips = await ctx.db.query("members").withIndex("by_user", (q) => q.eq("userId", user._id)).take(100);
+    return { name: user.name, points: trips.reduce((n, m) => n + m.points, 0) };
   },
 });
 

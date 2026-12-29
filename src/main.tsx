@@ -1,6 +1,5 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import * as Sentry from "@sentry/react";
 import { MutationCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ConvexProvider, ConvexReactClient } from "convex/react";
 import { ConvexQueryClient } from "@convex-dev/react-query";
@@ -9,14 +8,13 @@ import { AuthKitProvider, useAuth } from "@workos-inc/authkit-react";
 import { MotionConfig } from "motion/react";
 import { WORKOS_CLIENT_ID } from "../convex/lib/publicConfig";
 import App from "./App";
+import { ErrorBoundary, reportProblem } from "./errors";
 import { GuestSession, WorkosSession } from "./session";
 import "./theme.css";
 
 // The browser walkthrough cannot sign in, so it starts the dev server with VITE_GUEST_ONLY=1.
 const workosId = import.meta.env.VITE_GUEST_ONLY === "1" ? "" : WORKOS_CLIENT_ID;
 const url = import.meta.env.VITE_CONVEX_URL as string | undefined;
-const dsn = import.meta.env.VITE_SENTRY_DSN as string | undefined;
-if (dsn) Sentry.init({ dsn, integrations: [Sentry.browserTracingIntegration()], tracesSampleRate: 0.2 });
 
 // TanStack Query owns requests and caching; Convex pushes live updates into its cache.
 function providers(children: React.ReactNode) {
@@ -25,8 +23,7 @@ function providers(children: React.ReactNode) {
   const bridge = new ConvexQueryClient(convex);
   const client = new QueryClient({
     defaultOptions: { queries: { queryKeyHashFn: bridge.hashFn(), queryFn: bridge.queryFn() } },
-    // Only the message is sent: request arguments can hold budgets and locations.
-    mutationCache: new MutationCache({ onError: (e) => Sentry.captureMessage(e instanceof Error ? e.message : String(e), "warning") }),
+    mutationCache: new MutationCache({ onError: reportProblem }),
   });
   bridge.connect(client);
   if (!workosId)
@@ -43,7 +40,12 @@ function providers(children: React.ReactNode) {
       clientId={workosId}
       redirectUri={`${location.origin}/callback`}
       onRedirectCallback={() => {
-        history.replaceState(null, "", "/trips");
+        let back = "/trips";
+        try {
+          back = sessionStorage.getItem("waylore-return") ?? back;
+          sessionStorage.removeItem("waylore-return");
+        } catch {}
+        history.replaceState(null, "", back);
         dispatchEvent(new PopStateEvent("popstate"));
       }}
       devMode
@@ -59,8 +61,8 @@ function providers(children: React.ReactNode) {
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <Sentry.ErrorBoundary fallback={<main className="shell"><div className="glass empty">Something broke. Reload the page.</div></main>}>
+    <ErrorBoundary>
       <MotionConfig reducedMotion="user">{providers(<App connected={Boolean(url)} />)}</MotionConfig>
-    </Sentry.ErrorBoundary>
+    </ErrorBoundary>
   </StrictMode>,
 );

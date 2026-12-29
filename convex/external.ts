@@ -33,8 +33,13 @@ export const locate = internalAction({
 });
 
 export const costs = internalAction({
-  args: { city: v.string(), places: v.array(v.object({ id: v.string(), name: v.string(), kind: v.string() })) },
-  handler: async (_ctx, { city, places }): Promise<services.Costs | null> => services.estimateCosts(city, places),
+  args: { city: v.string(), currency: v.optional(v.string()), places: v.array(v.object({ id: v.string(), name: v.string(), kind: v.string() })) },
+  handler: async (_ctx, { city, currency, places }): Promise<services.Costs | null> => services.estimateCosts(city, places, currency),
+});
+
+export const photos = internalAction({
+  args: { city: v.string(), lat: v.number(), lng: v.number(), names: v.array(v.string()), important: v.array(v.string()) },
+  handler: async (_ctx, { city, lat, lng, names, important }): Promise<services.Wiki[]> => services.wikiPhotos(city, lat, lng, names, important),
 });
 
 export const events = internalAction({

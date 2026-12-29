@@ -3,7 +3,7 @@ import { internal } from "./_generated/api";
 import { internalAction, internalMutation, internalQuery, mutation } from "./_generated/server";
 import { costsCache } from "./lib/caches";
 import { SIDE_QUEST_METRES, metres } from "./lib/geo";
-import { buildPlans, sideQuests, tripDays, type Candidate } from "./lib/planner";
+import { buildPlans, sideQuests, toStop, tripDays, type Candidate } from "./lib/planner";
 import { limits, searchPool } from "./lib/queue";
 import { report } from "./lib/report";
 import { STALE_JOB } from "./lib/rules";
@@ -64,13 +64,14 @@ export const inputs = internalQuery({
     const hearts = await ctx.db.query("hearts").withIndex("by_trip_place", (q) => q.eq("tripId", tripId)).take(500);
     const prefs = await ctx.db.query("preferences").withIndex("by_trip_user", (q) => q.eq("tripId", tripId)).take(20);
     // Events may be for other dates, so people add those by hand.
-    const candidates: Candidate[] = places.filter((p) => p.kind !== "event").map(({ _id, _creationTime, cityKey, searchedAt, ...stop }) => ({
-      stop,
-      hearts: hearts.filter((h) => h.externalId === stop.externalId).length,
+    const candidates: Candidate[] = places.filter((p) => p.kind !== "event").map((p) => ({
+      stop: toStop(p),
+      hearts: hearts.filter((h) => h.externalId === p.externalId).length,
     }));
     const limitsGiven = prefs.flatMap((p) => (p.dailyLimit ? [p.dailyLimit] : []));
     return {
       city: city?.name ?? trip.cityKey,
+      currency: city?.currency,
       days: tripDays(trip.startDate, trip.endDate),
       candidates,
       wishes: {
@@ -88,7 +89,7 @@ export const build = internalAction({
     try {
       const input = await ctx.runQuery(internal.planning.inputs, { tripId });
       if (!input) return;
-      const { candidates, wishes, days, city } = input;
+      const { candidates, wishes, days, city, currency } = input;
       if (!candidates.length) {
         await ctx.runMutation(internal.planning.save, { tripId, plans: [], error: "No places found yet for this city" });
         return;
@@ -99,7 +100,7 @@ export const build = internalAction({
         .slice(0, 30);
       let estimate = null;
       try {
-        estimate = await costsCache.fetch(ctx, { city, places: shortlist.map(({ stop: s }) => ({ id: s.externalId, name: s.name, kind: s.kind })) });
+        estimate = await costsCache.fetch(ctx, { city, currency, places: shortlist.map(({ stop: s }) => ({ id: s.externalId, name: s.name, kind: s.kind })) });
       } catch (e) {
         await report("estimateCosts", e);
       }
@@ -179,7 +180,7 @@ export const choose = mutation({
     const hearts = await ctx.db.query("hearts").withIndex("by_trip_place", (q) => q.eq("tripId", args.tripId)).take(500);
     const loved = (id: string) => hearts.filter((h) => h.externalId === id).length;
     const nearby = sideQuests(places, plan.stops.map((s) => s.stop), loved, SIDE_QUEST_METRES).filter((p) => !have.has(p.externalId));
-    for (const { _id, _creationTime, cityKey, searchedAt, ...s } of nearby) {
+    for (const s of nearby.map(toStop)) {
       const day = plan.stops.reduce((best, x) => (metres(x.stop, s) < metres(best.stop, s) ? x : best)).day;
       await ctx.db.insert("quests", { tripId: args.tripId, type: "side", day, order: order++, stop: s });
     }

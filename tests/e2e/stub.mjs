@@ -24,6 +24,10 @@ export function startStub(port = PORT) {
       res.end(JSON.stringify(body));
     };
     if (url.pathname === "/__stats") return send({ counts, seen });
+    if (url.pathname === "/photo.svg") {
+      res.writeHead(200, { "content-type": "image/svg+xml" });
+      return res.end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><rect width="400" height="300" fill="#6d8f74"/><path d="M0 220l110-90 90 60 80-100 120 130v80H0z" fill="#35573f"/></svg>');
+    }
     const host = url.pathname.split("/")[1];
     counts[host] = (counts[host] ?? 0) + 1;
     seen.push({ method: req.method, path: url.pathname, body: host.includes("assemblyai") ? "" : raw });
@@ -39,7 +43,14 @@ export function startStub(port = PORT) {
       const text = url.searchParams.get("text");
       if (text.includes("nowhere")) return send({ features: [] });
       if (text.includes(",")) return send({ features: [{ properties: { name: text.split(",")[0], lat: CITY.lat + 0.001, lon: CITY.lon + 0.001, result_type: "amenity", rank: { confidence: 0.9 } } }] });
-      return send({ features: [{ properties: { city: text.replace(/\b\w/g, (c) => c.toUpperCase()), country: "Testland", ...CITY } }] });
+      return send({ features: [{ properties: { city: text.replace(/\b\w/g, (c) => c.toUpperCase()), country: "India", country_code: "in", ...CITY } }] });
+    }
+
+    if (host === "en.wikipedia.org") {
+      // Only some places have an article, as in real life.
+      const titles = (url.searchParams.get("titles") ?? "").split("|").filter((t) => t && !t.includes(",") && !/Family|Heritage Site|Public Park/.test(t));
+      const pages = titles.map((title) => ({ title, pageimage: "View.jpg", thumbnail: { source: `http://127.0.0.1:${port}/photo.svg` }, coordinates: [{ lat: CITY.lat, lon: CITY.lon }] }));
+      return send({ query: { pages } });
     }
 
     if (host === "api.firecrawl.dev") {

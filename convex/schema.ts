@@ -3,6 +3,9 @@ import { v } from "convex/values";
 
 export const kind = v.union(v.literal("sight"), v.literal("food"), v.literal("activity"), v.literal("event"));
 
+// A real picture from Wikipedia and the Commons page that credits it.
+export const photo = v.object({ url: v.string(), credit: v.string() });
+
 // A copy of a place, kept on plans and quests so a city refresh cannot break a trip.
 export const stop = v.object({
   externalId: v.string(),
@@ -12,6 +15,7 @@ export const stop = v.object({
   lng: v.optional(v.number()),
   quote: v.optional(v.string()),
   url: v.optional(v.string()),
+  photo: v.optional(photo),
 });
 
 export default defineSchema({
@@ -25,11 +29,14 @@ export default defineSchema({
     researched: v.boolean(),
     fetchedAt: v.number(),
     error: v.optional(v.string()),
+    photo: v.optional(photo),
+    currency: v.optional(v.string()),
   })
     .index("by_key", ["key"])
     .index("by_researched", ["researched"]),
 
-  places: defineTable({ cityKey: v.string(), searchedAt: v.number(), ...stop.fields }).index("by_city", ["cityKey", "externalId"]),
+  // dates: for events, each "start/end" window it was found for.
+  places: defineTable({ cityKey: v.string(), searchedAt: v.number(), dates: v.optional(v.array(v.string())), ...stop.fields }).index("by_city", ["cityKey", "externalId"]),
 
   answers: defineTable({
     cityKey: v.string(),

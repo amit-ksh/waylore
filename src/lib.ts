@@ -1,9 +1,23 @@
 import { useEffect, useRef, useState } from "react";
 
-export function go(path: string) {
-  history.pushState(null, "", path);
+export function go(path: string, replace = false) {
+  history[replace ? "replaceState" : "pushState"](null, "", path);
   dispatchEvent(new PopStateEvent("popstate"));
-  scrollTo(0, 0);
+  if (!replace) scrollTo(0, 0);
+}
+
+/** Shares through the phone's own sheet, or copies. Resolves to what happened. */
+export async function share(data: ShareData, copy: string): Promise<"shared" | "copied" | "closed"> {
+  try {
+    if (navigator.share) {
+      await navigator.share(data);
+      return "shared";
+    }
+  } catch (e) {
+    if ((e as Error).name === "AbortError") return "closed";
+  }
+  await navigator.clipboard.writeText(copy);
+  return "copied";
 }
 
 /** The message from a Convex error, without the server framing. */
@@ -17,7 +31,32 @@ export const isoDay = (offset = 0) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
-export const shortDate = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+const day = (iso: string) => new Date(`${iso}T00:00:00`);
+const range = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" });
+export const datesText = (start: string, end: string) => range.formatRange(day(start), day(end));
+export const dayText = (start: string, n: number) => {
+  const d = day(start);
+  d.setDate(d.getDate() + n - 1);
+  return d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+};
+
+export function money(amount: number, currency?: string): string {
+  try {
+    return new Intl.NumberFormat(undefined, { style: "currency", currency: currency!, maximumFractionDigits: 0 }).format(amount);
+  } catch {
+    return `${Math.round(amount)} ${currency ?? ""}`.trim();
+  }
+}
+
+const RANKS = [["Newcomer", 0], ["Explorer", 300], ["Local", 1000]] as const;
+export function rankOf(points: number) {
+  const at = RANKS.findLastIndex(([, from]) => points >= from);
+  const next = RANKS[at + 1];
+  return { name: RANKS[at][0], next: next && { name: next[0], left: next[1] - points }, progress: next ? (points - RANKS[at][1]) / (next[1] - RANKS[at][1]) : 1 };
+}
+
+export const siteOf = (url: string) => new URL(url).hostname.replace(/^www\./, "");
+export const away = (m: number) => (m < 1000 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(m / 1000).toFixed(m < 10_000 ? 1 : 0)} km`);
 
 export type Position = { lat: number; lng: number };
 

@@ -10,6 +10,7 @@ export type Session = {
   auth: { guest?: string };
   ready: boolean;
   name: string;
+  points: number;
   workos: boolean;
   signIn: () => void;
   signOut: () => void;
@@ -43,6 +44,7 @@ function useProfile(auth: { guest?: string }, allowed: boolean, suggested: strin
   return {
     ready: allowed && Boolean(me.data),
     name: me.data?.name ?? "",
+    points: me.data?.points ?? 0,
     rename: (name: string) => mutate({ ...auth, name }),
   };
 }
@@ -58,7 +60,13 @@ export function WorkosSession({ children }: { children: ReactNode }) {
   const { isAuthenticated } = useConvexAuth();
   const profile = useProfile({}, isAuthenticated, user?.firstName ?? "Traveller");
   return (
-    <Context.Provider value={{ auth: {}, ...profile, workos: true, signIn: () => void signIn(), signOut: () => signOut() }}>
+    <Context.Provider value={{ auth: {}, ...profile, workos: true, signIn: () => {
+          // Come back to the same page afterwards.
+          try {
+            sessionStorage.setItem("waylore-return", location.pathname + location.search);
+          } catch {}
+          void signIn();
+        }, signOut: () => signOut() }}>
       {children}
     </Context.Provider>
   );

@@ -1,7 +1,7 @@
 import { v } from "convex/values";
-import { internal } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import { internalAction, type ActionCtx } from "./_generated/server";
-import { eventsCache, geoCache, ideasCache, locateCache, placesCache, searchCache } from "./lib/caches";
+import { eventsCache, geoCache, photosCache, ideasCache, locateCache, placesCache, searchCache } from "./lib/caches";
 import type { Idea } from "./lib/ideas";
 import type { Stop } from "./lib/planner";
 import { report } from "./lib/report";
@@ -33,6 +33,9 @@ export const loadCity = internalAction({
       const places = await placesCache.fetch(ctx, { lat: geo.lat, lng: geo.lng });
       await ctx.runMutation(internal.cities.savePlaces, { cityKey: key, places });
 
+      const photos = { key, city: geo.name, lat: geo.lat, lng: geo.lng };
+      await ctx.scheduler.runAfter(0, internal.pipeline.addPhotos, { ...photos, ideas: false });
+
       // The places are usable on their own, so a failed web search does not fail the city.
       let webError: string | undefined;
       let releaseSlot = false;
@@ -48,7 +51,8 @@ export const loadCity = internalAction({
           releaseSlot = slot === "new";
         }
       }
-      await ctx.runMutation(internal.cities.finish, { key, name: geo.name, country: geo.country, webError, releaseSlot });
+      await ctx.runMutation(internal.cities.finish, { key, name: geo.name, country: geo.country, currency: geo.currency, webError, releaseSlot });
+      if (slot && !webError) await ctx.scheduler.runAfter(0, internal.pipeline.addPhotos, { ...photos, ideas: true });
     } catch (e) {
       await report("loadCity", e);
       await ctx.runMutation(internal.cities.finish, { key, error: message(e) });
@@ -82,6 +86,24 @@ export const answerQuestion = internalAction({
   },
 });
 
+/** Real photos for the city and its places. Chain cafes would only get company logos, so map food is skipped. */
+export const addPhotos = internalAction({
+  // Runs once for the map places, then again for the web ideas, so pictures appear as early as possible.
+  args: { key: v.string(), city: v.string(), lat: v.number(), lng: v.number(), ideas: v.boolean() },
+  handler: async (ctx, { key, city, lat, lng, ideas }) => {
+    try {
+      const data = await ctx.runQuery(api.cities.get, { key });
+      const wanted = (data?.places ?? []).filter((p) => !p.photo && p.kind !== "event" && (ideas ? p.url : p.kind !== "food"));
+      const names = wanted.map((p) => p.name).sort().slice(0, 60);
+      const important = wanted.filter((p) => p.url).map((p) => p.name).sort();
+      const found = await photosCache.fetch(ctx, { city, lat, lng, names, important });
+      await ctx.runMutation(internal.cities.addPhotos, { key, city, found });
+    } catch (e) {
+      await report("addPhotos", e);
+    }
+  },
+});
+
 /** Events for a trip's dates, stored with the city. Only for researched cities. */
 export const loadEvents = internalAction({
   args: { cityKey: v.string(), city: v.string(), start: v.string(), end: v.string() },
@@ -90,7 +112,7 @@ export const loadEvents = internalAction({
       const month = new Date(`${start}T00:00:00Z`).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
       const query = normalize(`events and festivals in ${city} ${month}`);
       const places = await eventsCache.fetch(ctx, { city, query, start, end });
-      await ctx.runMutation(internal.cities.savePlaces, { cityKey, places });
+      await ctx.runMutation(internal.cities.savePlaces, { cityKey, places, dates: `${start}/${end}` });
     } catch (e) {
       await report("loadEvents", e);
     }

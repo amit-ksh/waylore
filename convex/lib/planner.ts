@@ -9,7 +9,11 @@ export type Stop = {
   lng?: number;
   quote?: string;
   url?: string;
+  photo?: { url: string; credit: string };
 };
+/** Copies only the fields a trip keeps, whatever else the stored place carries. */
+export const toStop = ({ externalId, name, kind, lat, lng, quote, url, photo }: Stop): Stop => ({ externalId, name, kind, lat, lng, quote, url, photo });
+
 export type Candidate = { stop: Stop; hearts: number };
 export type Wishes = { interests: string[]; pace: "easy" | "full"; lowestLimit?: number };
 export type Draft = { title: string; stops: { day: number; stop: Stop }[]; estCost?: number; reasons: string[] };

@@ -1,0 +1,10 @@
+{
+  "name": "Waylore",
+  "short_name": "Waylore",
+  "description": "Plan together, then play the city.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#e8ebe6",
+  "theme_color": "#cdd8cf",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

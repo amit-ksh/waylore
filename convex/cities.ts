@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation, mutation, query } from "./_generated/server";
-import { stop } from "./schema";
+import { photo, stop } from "./schema";
 import { metres } from "./lib/geo";
 import { MAX_SEARCH_CITIES, STALE_JOB, TTL, mentions, normalize } from "./lib/rules";
 import { limits, searchPool } from "./lib/queue";
@@ -36,6 +36,8 @@ export const request = mutation({
       country: city?.country ?? "",
       status: "loading" as const,
       researched: city?.researched ?? false,
+      photo: city?.photo,
+      currency: city?.currency,
       fetchedAt: Date.now(),
     };
     if (city) await ctx.db.replace("cities", city._id, doc);
@@ -50,8 +52,8 @@ export const request = mutation({
  * and quests still point at it; a refresh never removes a place a trip refers to.
  */
 export const savePlaces = internalMutation({
-  args: { cityKey: v.string(), places: v.array(stop) },
-  handler: async (ctx, { cityKey, places }) => {
+  args: { cityKey: v.string(), places: v.array(stop), dates: v.optional(v.string()) },
+  handler: async (ctx, { cityKey, places, dates }) => {
     const stored = await ctx.db.query("places").withIndex("by_city", (q) => q.eq("cityKey", cityKey)).take(300);
     for (const p of places) {
       // An event is never merged with a place, even one of the same name such as its venue.
@@ -68,13 +70,47 @@ export const savePlaces = internalMutation({
           lat: old.lat ?? p.lat,
           lng: old.lng ?? p.lng,
           kind: p.url ? p.kind : old.kind,
+          photo: p.photo ?? old.photo,
+          dates: dates ? [...new Set([...(old.dates ?? []), dates])] : old.dates,
           searchedAt: Date.now(),
         });
       } else {
-        const id = await ctx.db.insert("places", { ...p, cityKey, searchedAt: Date.now() });
+        const id = await ctx.db.insert("places", { ...p, cityKey, searchedAt: Date.now(), dates: dates ? [dates] : undefined });
         stored.push((await ctx.db.get("places", id))!);
       }
     }
+  },
+});
+
+/** Adds pictures, and a position where the map service had none. */
+export const addPhotos = internalMutation({
+  args: {
+    key: v.string(),
+    city: v.string(),
+    found: v.array(v.object({ name: v.string(), photo: v.optional(photo), lat: v.optional(v.number()), lng: v.optional(v.number()) })),
+  },
+  handler: async (ctx, { key, city: cityName, found }) => {
+    const byName = new Map(found.map((f) => [f.name, f]));
+    const city = await ctx.db.query("cities").withIndex("by_key", (q) => q.eq("key", key)).unique();
+    const cover = byName.get(cityName)?.photo;
+    if (city && cover) await ctx.db.patch("cities", city._id, { photo: cover });
+    for (const place of await ctx.db.query("places").withIndex("by_city", (q) => q.eq("cityKey", key)).take(300)) {
+      const match = byName.get(place.name);
+      if (match) await ctx.db.patch("places", place._id, { photo: match.photo ?? place.photo, lat: place.lat ?? match.lat, lng: place.lng ?? match.lng });
+    }
+  },
+});
+
+/** Cities people have really explored, for the home screen. */
+export const recent = query({
+  args: {},
+  handler: async (ctx) => {
+    const cities = await ctx.db.query("cities").order("desc").take(12);
+    return cities
+      .filter((c) => c.status === "ready")
+      .sort((a, b) => Number(Boolean(b.photo)) - Number(Boolean(a.photo)))
+      .slice(0, 6)
+      .map((c) => ({ key: c.key, name: c.name, country: c.country, photo: c.photo, researched: c.researched }));
   },
 });
 
@@ -83,12 +119,13 @@ export const finish = internalMutation({
     key: v.string(),
     name: v.optional(v.string()),
     country: v.optional(v.string()),
+    currency: v.optional(v.string()),
     error: v.optional(v.string()),
     // Set when the places loaded but the web research did not.
     webError: v.optional(v.string()),
     releaseSlot: v.optional(v.boolean()),
   },
-  handler: async (ctx, { key, name, country, error, webError, releaseSlot }) => {
+  handler: async (ctx, { key, name, country, currency, error, webError, releaseSlot }) => {
     const city = await ctx.db.query("cities").withIndex("by_key", (q) => q.eq("key", key)).unique();
     if (!city) return;
     await ctx.db.patch("cities", city._id, {
@@ -96,6 +133,7 @@ export const finish = internalMutation({
       error: error ?? webError,
       name: name ?? city.name,
       country: country ?? city.country,
+      currency: currency ?? city.currency,
       researched: releaseSlot ? false : city.researched,
       // A failed research is tried again on a visit a few minutes later.
       fetchedAt: webError ? Date.now() - TTL.web + STALE_JOB : Date.now(),

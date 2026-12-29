@@ -13,6 +13,8 @@ const app = defineApp({
     FIREWORKS_MODEL: v.optional(v.string()),
     ASSEMBLYAI_API_KEY: v.optional(v.string()),
     SENTRY_DSN: v.optional(v.string()),
+    // Development only: "1" lets guests in even though WorkOS is set up.
+    ALLOW_GUESTS: v.optional(v.string()),
     // Automated tests only: sends every outside request to a local stub.
     SERVICES_STUB_URL: v.optional(v.string()),
   },

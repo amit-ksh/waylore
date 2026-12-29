@@ -1,11 +1,19 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx } from "./_generated/server";
+import { toStop } from "./lib/planner";
 import { searchPool } from "./lib/queue";
 import { guest, requireMember, requireViewer, viewer } from "./lib/viewer";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const checkDates = (start: string, end: string) => {
+  if (!DATE.test(start) || !DATE.test(end) || end < start) throw new Error("Pick valid dates");
+};
+
+async function findEvents(ctx: MutationCtx, city: Doc<"cities">, start: string, end: string) {
+  if (city.researched) await searchPool.enqueueAction(ctx, internal.pipeline.loadEvents, { cityKey: city.key, city: city.name, start, end });
+}
 const code = () => crypto.randomUUID().replace(/-/g, "");
 
 export const mine = query({
@@ -15,7 +23,12 @@ export const mine = query({
     if (!user) return [];
     const members = await ctx.db.query("members").withIndex("by_user", (q) => q.eq("userId", user._id)).order("desc").take(30);
     const trips = await Promise.all(members.map((m) => ctx.db.get("trips", m.tripId)));
-    return trips.flatMap((t) => (t ? [{ _id: t._id, name: t.name, cityKey: t.cityKey, startDate: t.startDate, endDate: t.endDate, status: t.status }] : []));
+    return await Promise.all(
+      trips.flatMap((t) => (t ? [t] : [])).map(async (t) => {
+        const city = await ctx.db.query("cities").withIndex("by_key", (q) => q.eq("key", t.cityKey)).unique();
+        return { _id: t._id, name: t.name, cityKey: t.cityKey, startDate: t.startDate, endDate: t.endDate, status: t.status, photo: city?.photo };
+      }),
+    );
   },
 });
 
@@ -25,7 +38,7 @@ export const create = mutation({
     const user = await requireViewer(ctx, args.guest);
     const city = await ctx.db.query("cities").withIndex("by_key", (q) => q.eq("key", args.cityKey)).unique();
     if (!city) throw new Error("Search the city first");
-    if (!DATE.test(args.startDate) || !DATE.test(args.endDate) || args.endDate < args.startDate) throw new Error("Pick valid dates");
+    checkDates(args.startDate, args.endDate);
     const tripId = await ctx.db.insert("trips", {
       name: `${city.name} trip`,
       cityKey: city.key,
@@ -36,8 +49,7 @@ export const create = mutation({
       building: false,
     });
     await ctx.db.insert("members", { tripId, userId: user._id, role: "organiser", points: 0 });
-    if (city.researched)
-      await searchPool.enqueueAction(ctx, internal.pipeline.loadEvents, { cityKey: city.key, city: city.name, start: args.startDate, end: args.endDate });
+    await findEvents(ctx, city, args.startDate, args.endDate);
     return tripId;
   },
 });
@@ -47,7 +59,9 @@ export const invite = query({
   args: { inviteCode: v.string() },
   handler: async (ctx, { inviteCode }) => {
     const trip = await ctx.db.query("trips").withIndex("by_inviteCode", (q) => q.eq("inviteCode", inviteCode)).unique();
-    return trip ? { name: trip.name, startDate: trip.startDate, endDate: trip.endDate } : null;
+    if (!trip) return null;
+    const city = await ctx.db.query("cities").withIndex("by_key", (q) => q.eq("key", trip.cityKey)).unique();
+    return { name: trip.name, startDate: trip.startDate, endDate: trip.endDate, photo: city?.photo };
   },
 });
 
@@ -98,8 +112,10 @@ export const get = query({
     for (const m of members) names.set(m.userId, (await ctx.db.get("users", m.userId))?.name ?? "Traveller");
 
     const own = prefs.find((p) => p.userId === user._id);
+    const city = await ctx.db.query("cities").withIndex("by_key", (q) => q.eq("key", trip.cityKey)).unique();
     return {
       trip,
+      city: { name: city?.name ?? trip.cityKey, photo: city?.photo, currency: city?.currency, researched: city?.researched ?? false },
       me: { role: me.role, points: me.points },
       // Budgets are never returned. Others see that someone answered; food needs appear only as one combined list.
       members: members.map((m) => ({
@@ -167,11 +183,10 @@ export const addQuest = mutation({
       .withIndex("by_city", (q) => q.eq("cityKey", trip!.cityKey).eq("externalId", args.externalId))
       .first();
     if (!place) throw new Error("That place is no longer listed");
-    const { _id, _creationTime, cityKey, searchedAt, ...copy } = place;
     const quests = await ctx.db.query("quests").withIndex("by_trip", (q) => q.eq("tripId", args.tripId)).take(80);
     if (quests.some((q) => q.stop.externalId === args.externalId)) return;
     if (quests.length >= 60) throw new Error("This trip has enough stops");
-    await ctx.db.insert("quests", { tripId: args.tripId, type: args.type, day: 1, order: await nextOrder(ctx, args.tripId), stop: copy });
+    await ctx.db.insert("quests", { tripId: args.tripId, type: args.type, day: 1, order: await nextOrder(ctx, args.tripId), stop: toStop(place) });
   },
 });
 
@@ -184,5 +199,45 @@ export const removeQuest = mutation({
     const visited = await ctx.db.query("checkins").withIndex("by_quest_user", (q) => q.eq("questId", args.questId)).first();
     if (visited) throw new Error("Someone has already checked in here");
     await ctx.db.delete("quests", args.questId);
+  },
+});
+
+/** New dates change how many days there are, so existing plans are cleared by reopening first. */
+export const setDates = mutation({
+  args: { guest, tripId: v.id("trips"), startDate: v.string(), endDate: v.string() },
+  handler: async (ctx, args) => {
+    const { member } = await requireMember(ctx, args.tripId, args.guest);
+    if (member.role !== "organiser") throw new Error("Only the organiser can change the dates");
+    checkDates(args.startDate, args.endDate);
+    const trip = (await ctx.db.get("trips", args.tripId))!;
+    if (trip.status === "voting" || trip.building) throw new Error("Start planning again before changing the dates");
+    await ctx.db.patch("trips", args.tripId, { startDate: args.startDate, endDate: args.endDate });
+    const city = await ctx.db.query("cities").withIndex("by_key", (q) => q.eq("key", trip.cityKey)).unique();
+    if (city) await findEvents(ctx, city, args.startDate, args.endDate);
+  },
+});
+
+/** Friends leave; the organiser deletes the trip for everyone, photos included. */
+export const leave = mutation({
+  args: { guest, tripId: v.id("trips") },
+  handler: async (ctx, args) => {
+    const { user, member } = await requireMember(ctx, args.tripId, args.guest);
+    const whole = member.role === "organiser";
+    const { tripId } = args;
+    const mine = (row: { userId: Id<"users"> }) => whole || row.userId === user._id;
+
+    for (const c of await ctx.db.query("checkins").withIndex("by_trip", (q) => q.eq("tripId", tripId)).take(1000)) {
+      if (!mine(c)) continue;
+      if (c.photoId) await ctx.storage.delete(c.photoId);
+      await ctx.db.delete("checkins", c._id);
+    }
+    for (const x of await ctx.db.query("hearts").withIndex("by_trip_place", (q) => q.eq("tripId", tripId)).take(2000)) if (mine(x)) await ctx.db.delete("hearts", x._id);
+    for (const x of await ctx.db.query("preferences").withIndex("by_trip_user", (q) => q.eq("tripId", tripId)).take(30)) if (mine(x)) await ctx.db.delete("preferences", x._id);
+    for (const x of await ctx.db.query("votes").withIndex("by_trip_user", (q) => q.eq("tripId", tripId)).take(30)) if (mine(x)) await ctx.db.delete("votes", x._id);
+    for (const x of await ctx.db.query("members").withIndex("by_trip_user", (q) => q.eq("tripId", tripId)).take(30)) if (mine(x)) await ctx.db.delete("members", x._id);
+    if (!whole) return;
+    for (const x of await ctx.db.query("plans").withIndex("by_trip", (q) => q.eq("tripId", tripId)).take(10)) await ctx.db.delete("plans", x._id);
+    for (const x of await ctx.db.query("quests").withIndex("by_trip", (q) => q.eq("tripId", tripId)).take(200)) await ctx.db.delete("quests", x._id);
+    await ctx.db.delete("trips", tripId);
   },
 });

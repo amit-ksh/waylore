@@ -17,13 +17,44 @@ export function words(text: string): string {
   return text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
 }
 
-/** True when the text uses at least one telling word of the name, so a quote or pin is about that place. */
-export function mentions(text: string, name: string, city = ""): boolean {
+/** The words that identify a place: not the city, not filler. */
+export function telling(name: string, city = ""): string[] {
   const skip = new Set([...words(city).split(" "), "the", "and", "shree", "sri"]);
-  const telling = words(name).split(" ").filter((w) => w.length >= 3 && !skip.has(w));
-  const hay = ` ${words(text)} `;
-  return (telling.length ? telling : [words(name)]).some((w) => hay.includes(` ${w} `));
+  const own = words(name).split(" ").filter((w) => w.length >= 3 && !skip.has(w));
+  return own.length ? own : [words(name)];
 }
+
+/** How much of a name appears in a text, from 0 to 1. */
+export function nameScore(text: string, name: string, city = ""): number {
+  const hay = ` ${words(text)} `;
+  const own = telling(name, city);
+  return own.filter((w) => hay.includes(` ${w} `)).length / own.length;
+}
+
+/** True when the text uses at least one telling word of the name, so a quote or pin is about that place. */
+export const mentions = (text: string, name: string, city = "") => nameScore(text, name, city) > 0;
+
+const LOOKALIKE = /\b(station|constituency|district|election|film|list of|accident|bombing|logo|map|plan of|diagram)\b/i;
+
+/** True when a title is really about the place, and not, say, the metro station named after it. */
+export const titleFits = (title: string, name: string, city: string, least: number) =>
+  nameScore(title, name, city) >= least && (!LOOKALIKE.test(title) || LOOKALIKE.test(name));
+
+// Cities still widely written about under an older name.
+const OLDER_NAME: Record<string, string> = {
+  bengaluru: "Bangalore", mumbai: "Bombay", chennai: "Madras", kolkata: "Calcutta", mysuru: "Mysore", kochi: "Cochin", pune: "Poona", varanasi: "Benares",
+  thiruvananthapuram: "Trivandrum", puducherry: "Pondicherry", vadodara: "Baroda", prayagraj: "Allahabad", gurugram: "Gurgaon", mangaluru: "Mangalore",
+  kozhikode: "Calicut", yangon: "Rangoon", beijing: "Peking", guangzhou: "Canton",
+};
+export const alsoKnownAs = (city: string): string[] => (OLDER_NAME[words(city)] ? [OLDER_NAME[words(city)]] : []);
+
+const CURRENCY: Record<string, string> = {
+  in: "INR", us: "USD", gb: "GBP", jp: "JPY", cn: "CNY", kr: "KRW", th: "THB", vn: "VND", id: "IDR", my: "MYR", sg: "SGD", ph: "PHP", lk: "LKR", np: "NPR",
+  ae: "AED", sa: "SAR", tr: "TRY", eg: "EGP", za: "ZAR", ke: "KES", ng: "NGN", ma: "MAD", au: "AUD", nz: "NZD", ca: "CAD", mx: "MXN", br: "BRL", ar: "ARS",
+  cl: "CLP", co: "COP", pe: "PEN", ch: "CHF", se: "SEK", no: "NOK", dk: "DKK", pl: "PLN", cz: "CZK", hu: "HUF", ro: "RON", il: "ILS", hk: "HKD", tw: "TWD",
+  ...Object.fromEntries("at be hr cy ee fi fr de gr ie it lv lt lu mt nl pt sk si es".split(" ").map((c) => [c, "EUR"])),
+};
+export const currencyOf = (countryCode?: string): string | undefined => CURRENCY[(countryCode ?? "").toLowerCase()];
 
 /** Cache key form, capped in length. Never search inside this: it cuts long text off. */
 export const normalize = (text: string) => words(text).slice(0, 200);
