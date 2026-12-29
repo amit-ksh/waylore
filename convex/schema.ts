@@ -36,7 +36,7 @@ export default defineSchema({
     .index("by_researched", ["researched"]),
 
   // dates: for events, each "start/end" window it was found for.
-  places: defineTable({ cityKey: v.string(), searchedAt: v.number(), dates: v.optional(v.array(v.string())), ...stop.fields }).index("by_city", ["cityKey", "externalId"]),
+  places: defineTable({ cityKey: v.string(), searchedAt: v.number(), dates: v.optional(v.array(v.string())), fame: v.optional(v.number()), ...stop.fields }).index("by_city", ["cityKey", "externalId"]),
 
   answers: defineTable({
     cityKey: v.string(),

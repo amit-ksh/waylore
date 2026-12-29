@@ -9,8 +9,8 @@ import { TTL, answerTtl, normalize, questionQuery, vetAnswer } from "./lib/rules
 import { askModel, type City } from "./lib/services";
 
 /** Gives web ideas a map position, so they can be shown and checked into. Events keep none. */
-async function locate(ctx: ActionCtx, ideas: Idea[], city: City): Promise<Stop[]> {
-  const out: Stop[] = [];
+async function locate(ctx: ActionCtx, ideas: Idea[], city: City): Promise<(Stop & { fame: number })[]> {
+  const out: (Stop & { fame: number })[] = [];
   for (const idea of ideas) {
     const point = idea.kind === "event" ? null : await locateCache.fetch(ctx, { name: idea.name, city: city.name, lat: city.lat, lng: city.lng });
     out.push({ ...idea, ...(point ?? {}) });

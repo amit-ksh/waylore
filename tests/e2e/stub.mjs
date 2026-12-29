@@ -35,7 +35,7 @@ export function startStub(port = PORT) {
     if (host === "api.geoapify.com") {
       if (url.pathname.endsWith("/places")) {
         const [group] = url.searchParams.get("categories").split(/[.,]/);
-        const names = { tourism: ["City Palace", "Old Temple", "Art Museum"], catering: ["Dosa Corner", "Coffee House"], entertainment: ["Boat Club", "Green Garden"] }[group];
+        const names = { tourism: ["City Palace", "Old Temple", "Art Museum"], catering: ["Dosa Corner", "Coffee House", "Café Été"], entertainment: ["Boat Club", "Green Garden"] }[group];
         // A realistic crowd of places, so paging and plan variety are exercised.
         for (let i = 1; i <= 17; i++) names.push(`${group === "tourism" ? "Heritage Site" : group === "catering" ? "Family Restaurant" : "Public Park"} number ${i} with a fairly long name`);
         return send({ features: names.map((name, i) => ({ properties: { name, lat: CITY.lat + i * 0.002, lon: CITY.lon + group.length * 0.001, place_id: `geo-${name}` } })) });
@@ -65,7 +65,7 @@ export function startStub(port = PORT) {
       const user = messages[1].content;
       const reply = (value) => send({ choices: [{ message: { content: JSON.stringify(value) } }] });
       const page = /<page url="([^"]+)">/.exec(user)?.[1];
-      if (user.startsWith("List up to 12") || user.startsWith("List up to 8")) {
+      if (user.startsWith("List up to")) {
         if (page.endsWith("events")) return reply({ ideas: [{ name: "Winter Flower Fair", kind: "event", quote: FAIR, url: page }] });
         return reply({
           ideas: [
@@ -83,8 +83,8 @@ export function startStub(port = PORT) {
         return reply({ answer: "It was completed in 1887.", quote: PALACE, url: page });
       }
       if (user.includes('"currency"')) {
-        const places = JSON.parse(user.slice(user.indexOf("\n") + 1));
-        return reply({ currency: "inr", costs: Object.fromEntries(places.map((p) => [p.id, p.kind === "food" ? 200 : 100])) });
+        const lines = user.split("\n").slice(1);
+        return reply({ currency: "inr", costs: Object.fromEntries(lines.map((l) => [l.split(".")[0], l.endsWith("(food)") ? 200 : 100])) });
       }
       return reply({ interests: ["gardens", "street food"], pace: "easy", foodNeeds: "vegetarian" });
     }

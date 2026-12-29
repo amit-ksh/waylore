@@ -31,8 +31,19 @@ export function nameScore(text: string, name: string, city = ""): number {
   return own.filter((w) => hay.includes(` ${w} `)).length / own.length;
 }
 
-/** True when the text uses at least one telling word of the name, so a quote or pin is about that place. */
-export const mentions = (text: string, name: string, city = "") => nameScore(text, name, city) > 0;
+const COMMON = new Set("park garden gardens temple market bazaar palace fort museum gallery road street circle lake church hall centre center house restaurant cafe hotel national summer".split(" "));
+
+/** True when the text uses a word that singles this place out, so a quote or pin is about it and not just any park. */
+export function mentions(text: string, name: string, city = ""): boolean {
+  const older = alsoKnownAs(city).flatMap((c) => words(c).split(" "));
+  const own = telling(name, city).filter((w) => !older.includes(w));
+  const special = own.filter((w) => !COMMON.has(w));
+  const hay = ` ${words(text)} `;
+  return (special.length ? special : own.length ? own : [words(name)]).some((w) => hay.includes(` ${w} `));
+}
+
+/** Two names for one place: every telling word of the shorter is in the longer. */
+export const sameName = (a: string, b: string, city = "") => nameScore(a, b, city) === 1 || nameScore(b, a, city) === 1;
 
 const LOOKALIKE = /\b(station|constituency|district|election|film|list of|accident|bombing|logo|map|plan of|diagram)\b/i;
 

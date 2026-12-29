@@ -15,7 +15,7 @@ export type Stop = {
 export const toStop = ({ externalId, name, kind, lat, lng, quote, url, photo }: Stop): Stop => ({ externalId, name, kind, lat, lng, quote, url, photo });
 
 /** picked: someone put this place on the trip by hand, so every plan must include it. */
-export type Candidate = { stop: Stop; hearts: number; picked?: boolean };
+export type Candidate = { stop: Stop; hearts: number; picked?: boolean; fame?: number };
 export type Wishes = { interests: string[]; pace: "easy" | "full"; lowestLimit?: number };
 export type Draft = { title: string; stops: { day: number; stop: Stop }[]; estCost?: number; reasons: string[] };
 
@@ -90,7 +90,15 @@ export function buildPlans(candidates: Candidate[], wishes: Wishes, days: number
   const centre = centreOf(candidates.map((c) => c.stop));
   const remote = (s: Stop) => (Number.isFinite(metres(centre, s)) ? Math.max(0, metres(centre, s) - 7000) / 1000 : 0);
   const base = (c: Candidate) =>
-    (c.picked ? 200 : 0) + c.hearts * 10 + (c.stop.url ? 3 : 0) + (c.stop.photo ? 1 : 0) + matches(c.stop, wishes.interests).length * 4 + (c.stop.lat === undefined ? -2 : 0) - remote(c.stop);
+    (c.picked ? 200 : 0) +
+    c.hearts * 10 +
+    (c.stop.url ? 6 : 0) +
+    Math.min(5, c.fame ?? 0) * 2 +
+    (c.stop.photo ? 4 : 0) +
+    // A wish counts for more at a place people write about than at a name on the map.
+    matches(c.stop, wishes.interests).length * (c.stop.url ? 6 : 3) +
+    (c.stop.lat === undefined ? -2 : 0) -
+    remote(c.stop);
 
   // The third plan steers away from what the first two already offer.
   const offered = new Set<string>();
@@ -172,14 +180,14 @@ export function sideQuests<T extends Stop>(places: T[], main: Stop[], loved: (id
     .slice(0, 6);
 }
 
-/** Web ideas first, then map places taking turns by kind, so one kind never fills the screen. */
-export function mixed<T extends { kind: string; name: string; url?: string }>(places: T[]): T[] {
+/** Web ideas first, best known at the top, then map places taking turns by kind, so one kind never fills the screen. */
+export function mixed<T extends { kind: string; name: string; url?: string; fame?: number }>(places: T[]): T[] {
   const turn: Record<string, number> = {};
   const lead = ["sight", "food", "activity", "event"];
   return [...places]
     .sort(
       (a, b) =>
-        Number(Boolean(b.url)) - Number(Boolean(a.url)) || (a.url ? lead.indexOf(a.kind) - lead.indexOf(b.kind) : 0) || a.name.localeCompare(b.name),
+        Number(Boolean(b.url)) - Number(Boolean(a.url)) || (a.url ? lead.indexOf(a.kind) - lead.indexOf(b.kind) || (b.fame ?? 0) - (a.fame ?? 0) : 0) || a.name.localeCompare(b.name),
     )
     .map((p) => ({ p, web: p.url ? 0 : 1, n: (turn[`${Boolean(p.url)}${p.kind}`] = (turn[`${Boolean(p.url)}${p.kind}`] ?? 0) + 1) }))
     .sort((a, b) => a.web - b.web || (a.web ? a.n - b.n || a.p.kind.localeCompare(b.p.kind) : 0))

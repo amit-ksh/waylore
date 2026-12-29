@@ -66,6 +66,7 @@ export const inputs = internalQuery({
     // Events may be for other dates, so people add those by hand.
     const candidates: Candidate[] = places.filter((p) => p.kind !== "event").map((p) => ({
       stop: toStop(p),
+      fame: p.fame,
       hearts: hearts.filter((h) => h.externalId === p.externalId).length,
     }));
     const quests = await ctx.db.query("quests").withIndex("by_trip", (q) => q.eq("tripId", tripId)).take(80);
@@ -111,7 +112,8 @@ export const build = internalAction({
       } catch (e) {
         await report("estimateCosts", e);
       }
-      let plans = buildPlans(estimate ? shortlist : candidates, wishes, days, estimate?.costs);
+      const costs = estimate ? Object.fromEntries(estimate.costs.map((c) => [c.id, c.cost])) : undefined;
+      let plans = buildPlans(estimate ? shortlist : candidates, wishes, days, costs);
       let note: string | undefined;
       if (!estimate && wishes.lowestLimit !== undefined) note = "Costs could not be estimated, so budgets were not applied.";
       if (!plans.length) {

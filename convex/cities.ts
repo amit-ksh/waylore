@@ -3,7 +3,7 @@ import { internal } from "./_generated/api";
 import { internalMutation, mutation, query } from "./_generated/server";
 import { photo, stop } from "./schema";
 import { metres } from "./lib/geo";
-import { MAX_SEARCH_CITIES, STALE_JOB, TTL, mentions, normalize } from "./lib/rules";
+import { MAX_SEARCH_CITIES, STALE_JOB, TTL, normalize, sameName } from "./lib/rules";
 import { limits, searchPool } from "./lib/queue";
 
 export const get = query({
@@ -52,7 +52,7 @@ export const request = mutation({
  * and quests still point at it; a refresh never removes a place a trip refers to.
  */
 export const savePlaces = internalMutation({
-  args: { cityKey: v.string(), places: v.array(stop), dates: v.optional(v.string()) },
+  args: { cityKey: v.string(), places: v.array(v.object({ ...stop.fields, fame: v.optional(v.number()) })), dates: v.optional(v.string()) },
   handler: async (ctx, { cityKey, places, dates }) => {
     const stored = await ctx.db.query("places").withIndex("by_city", (q) => q.eq("cityKey", cityKey)).take(300);
     for (const p of places) {
@@ -62,7 +62,7 @@ export const savePlaces = internalMutation({
         alike.find((x) => x.externalId === p.externalId) ??
         alike.find((x) => normalize(x.name) === normalize(p.name)) ??
         // "Lalbagh" and "Lalbagh Botanical Gardens" on the same spot are one place.
-        alike.find((x) => x.kind !== "food" && p.kind !== "food" && metres(x, p) < 300 && mentions(x.name, p.name, cityKey));
+        alike.find((x) => x.kind !== "food" && p.kind !== "food" && metres(x, p) < 300 && sameName(x.name, p.name, cityKey));
       if (old) {
         await ctx.db.patch("places", old._id, {
           ...p,
@@ -96,7 +96,14 @@ export const addPhotos = internalMutation({
     if (city && cover) await ctx.db.patch("cities", city._id, { photo: cover });
     for (const place of await ctx.db.query("places").withIndex("by_city", (q) => q.eq("cityKey", key)).take(300)) {
       const match = byName.get(place.name);
-      if (match) await ctx.db.patch("places", place._id, { photo: match.photo ?? place.photo, lat: place.lat ?? match.lat, lng: place.lng ?? match.lng });
+      if (!match) continue;
+      // For a landmark found on the web, Wikipedia's position beats a name search on the map, and check-ins rely on it.
+      const better = place.externalId.startsWith("web:") && match.lat !== undefined && match.lng !== undefined;
+      await ctx.db.patch("places", place._id, {
+        photo: match.photo ?? place.photo,
+        lat: better ? match.lat : (place.lat ?? match.lat),
+        lng: better ? match.lng : (place.lng ?? match.lng),
+      });
     }
   },
 });

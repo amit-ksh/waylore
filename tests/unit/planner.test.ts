@@ -64,6 +64,11 @@ describe("planner", () => {
       expect(names.some((n) => n.endsWith("f"))).toBe(true);
     }
   });
+  it("prefers a landmark many pages mention to an unknown park", () => {
+    const place = (id: string, name: string, extra: object): Candidate => ({ stop: { externalId: id, name, kind: "sight", lat: 12.97, lng: 77.59, ...extra }, hearts: 0 });
+    const list = [place("x1", "Office Park", {}), place("x2", "Circle Park", {}), place("x3", "Corner Park", {}), { ...place("big", "Cubbon Park", { url: "https://x.org" }), fame: 4 }, { ...place("hall", "Vidhana Soudha", { url: "https://x.org" }), fame: 5 }];
+    expect(ids(buildPlans(list, wishes, 1)[0]).slice().sort()).toEqual(expect.arrayContaining(["big", "hall"]));
+  });
   it("never repeats a stop across days", () => {
     for (const plan of buildPlans(all, wishes, 2)) expect(new Set(ids(plan)).size).toBe(plan.stops.length);
   });
