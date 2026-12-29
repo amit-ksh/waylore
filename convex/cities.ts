@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation, mutation, query } from "./_generated/server";
-import { kind } from "./schema";
+import { stop } from "./schema";
 import { MAX_SEARCH_CITIES, TTL, normalize } from "./lib/rules";
 import { limits, searchPool } from "./lib/queue";
 
@@ -10,7 +10,7 @@ export const get = query({
   handler: async (ctx, { key }) => {
     const city = await ctx.db.query("cities").withIndex("by_key", (q) => q.eq("key", key)).unique();
     if (!city) return null;
-    const places = await ctx.db.query("places").withIndex("by_city", (q) => q.eq("cityKey", key)).take(120);
+    const places = await ctx.db.query("places").withIndex("by_city", (q) => q.eq("cityKey", key)).take(150);
     return { city, places };
   },
 });
@@ -43,26 +43,19 @@ export const request = mutation({
   },
 });
 
+/** Updates places by their id, so a refresh never removes one a trip refers to. */
 export const savePlaces = internalMutation({
-  args: {
-    cityKey: v.string(),
-    source: v.union(v.literal("map"), v.literal("web")),
-    places: v.array(
-      v.object({
-        name: v.string(),
-        kind,
-        externalId: v.string(),
-        lat: v.optional(v.number()),
-        lng: v.optional(v.number()),
-        quote: v.optional(v.string()),
-        url: v.optional(v.string()),
-      }),
-    ),
-  },
-  handler: async (ctx, { cityKey, source, places }) => {
-    const old = await ctx.db.query("places").withIndex("by_city", (q) => q.eq("cityKey", cityKey)).take(300);
-    for (const p of old) if ((p.url !== undefined) === (source === "web")) await ctx.db.delete("places", p._id);
-    for (const p of places) await ctx.db.insert("places", { ...p, cityKey, searchedAt: Date.now() });
+  args: { cityKey: v.string(), places: v.array(stop) },
+  handler: async (ctx, { cityKey, places }) => {
+    for (const p of places) {
+      const old = await ctx.db
+        .query("places")
+        .withIndex("by_city", (q) => q.eq("cityKey", cityKey).eq("externalId", p.externalId))
+        .first();
+      const doc = { ...p, cityKey, searchedAt: Date.now() };
+      if (old) await ctx.db.replace("places", old._id, doc);
+      else await ctx.db.insert("places", doc);
+    }
   },
 });
 

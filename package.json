@@ -7,8 +7,9 @@
     "dev": "convex dev --start \"vite --open\"",
     "dev:web": "vite",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p convex/tsconfig.json",
-    "test": "vitest run",
-    "build": "npm run typecheck && vite build"
+    "test": "vitest run tests/unit",
+    "build": "npm run typecheck && vite build",
+    "test:e2e": "vitest run tests/e2e --testTimeout=30000 --hookTimeout=60000"
   },
   "dependencies": {
     "@convex-dev/action-cache": "^0.3.2",

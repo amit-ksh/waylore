@@ -1,0 +1,179 @@
+import { v } from "convex/values";
+import { internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
+import { mutation, query, type MutationCtx } from "./_generated/server";
+import { searchPool } from "./lib/queue";
+import { guest, requireMember, requireViewer, viewer } from "./lib/viewer";
+import { stop } from "./schema";
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const code = () => crypto.randomUUID().replace(/-/g, "");
+
+export const mine = query({
+  args: { guest },
+  handler: async (ctx, args) => {
+    const user = await viewer(ctx, args.guest);
+    if (!user) return [];
+    const members = await ctx.db.query("members").withIndex("by_user", (q) => q.eq("userId", user._id)).order("desc").take(30);
+    const trips = await Promise.all(members.map((m) => ctx.db.get("trips", m.tripId)));
+    return trips.flatMap((t) => (t ? [{ _id: t._id, name: t.name, cityKey: t.cityKey, startDate: t.startDate, endDate: t.endDate, status: t.status }] : []));
+  },
+});
+
+export const create = mutation({
+  args: { guest, cityKey: v.string(), startDate: v.string(), endDate: v.string() },
+  handler: async (ctx, args) => {
+    const user = await requireViewer(ctx, args.guest);
+    const city = await ctx.db.query("cities").withIndex("by_key", (q) => q.eq("key", args.cityKey)).unique();
+    if (!city) throw new Error("Search the city first");
+    if (!DATE.test(args.startDate) || !DATE.test(args.endDate) || args.endDate < args.startDate) throw new Error("Pick valid dates");
+    const tripId = await ctx.db.insert("trips", {
+      name: `${city.name} trip`,
+      cityKey: city.key,
+      startDate: args.startDate,
+      endDate: args.endDate,
+      inviteCode: code(),
+      status: "planning",
+      building: false,
+    });
+    await ctx.db.insert("members", { tripId, userId: user._id, role: "organiser", points: 0 });
+    if (city.researched)
+      await searchPool.enqueueAction(ctx, internal.pipeline.loadEvents, { cityKey: city.key, city: city.name, start: args.startDate, end: args.endDate });
+    return tripId;
+  },
+});
+
+/** Shown before joining, so only the name and city are exposed. */
+export const invite = query({
+  args: { inviteCode: v.string() },
+  handler: async (ctx, { inviteCode }) => {
+    const trip = await ctx.db.query("trips").withIndex("by_inviteCode", (q) => q.eq("inviteCode", inviteCode)).unique();
+    return trip ? { name: trip.name, startDate: trip.startDate, endDate: trip.endDate } : null;
+  },
+});
+
+export const join = mutation({
+  args: { guest, inviteCode: v.string() },
+  handler: async (ctx, args) => {
+    const user = await requireViewer(ctx, args.guest);
+    const trip = await ctx.db.query("trips").withIndex("by_inviteCode", (q) => q.eq("inviteCode", args.inviteCode)).unique();
+    if (!trip) throw new Error("This invite link no longer works");
+    const members = await ctx.db.query("members").withIndex("by_trip_user", (q) => q.eq("tripId", trip._id)).take(21);
+    if (members.some((m) => m.userId === user._id)) return trip._id;
+    if (members.length >= 20) throw new Error("This trip is full");
+    await ctx.db.insert("members", { tripId: trip._id, userId: user._id, role: "friend", points: 0 });
+    return trip._id;
+  },
+});
+
+export const resetInvite = mutation({
+  args: { guest, tripId: v.id("trips") },
+  handler: async (ctx, args) => {
+    const { member } = await requireMember(ctx, args.tripId, args.guest);
+    if (member.role !== "organiser") throw new Error("Only the organiser can reset the link");
+    await ctx.db.patch("trips", args.tripId, { inviteCode: code() });
+  },
+});
+
+export const get = query({
+  args: { guest, tripId: v.string() },
+  handler: async (ctx, args) => {
+    const tripId = ctx.db.normalizeId("trips", args.tripId);
+    const user = await viewer(ctx, args.guest);
+    if (!tripId || !user) return null;
+    const trip = await ctx.db.get("trips", tripId);
+    const members = await ctx.db.query("members").withIndex("by_trip_user", (q) => q.eq("tripId", tripId)).take(20);
+    const me = members.find((m) => m.userId === user._id);
+    if (!trip || !me) return null;
+
+    const prefs = await ctx.db.query("preferences").withIndex("by_trip_user", (q) => q.eq("tripId", tripId)).take(20);
+    const hearts = await ctx.db.query("hearts").withIndex("by_trip_place", (q) => q.eq("tripId", tripId)).take(500);
+    const plans = await ctx.db.query("plans").withIndex("by_trip", (q) => q.eq("tripId", tripId)).take(5);
+    const votes = await ctx.db.query("votes").withIndex("by_trip_user", (q) => q.eq("tripId", tripId)).take(20);
+    const quests = await ctx.db.query("quests").withIndex("by_trip", (q) => q.eq("tripId", tripId)).take(80);
+    const checkins = await ctx.db.query("checkins").withIndex("by_trip", (q) => q.eq("tripId", tripId)).take(500);
+
+    const names = new Map<Id<"users">, string>();
+    for (const m of members) names.set(m.userId, (await ctx.db.get("users", m.userId))?.name ?? "Traveller");
+
+    const own = prefs.find((p) => p.userId === user._id);
+    return {
+      trip,
+      me: { role: me.role, points: me.points },
+      // Others learn only that someone has answered, never what.
+      members: members.map((m) => ({
+        id: m.userId,
+        name: names.get(m.userId)!,
+        role: m.role,
+        points: m.points,
+        answered: prefs.some((p) => p.userId === m.userId),
+        you: m.userId === user._id,
+      })),
+      mine: own ? { interests: own.interests, pace: own.pace, foodNeeds: own.foodNeeds, dailyLimit: own.dailyLimit } : null,
+      hearts: hearts.map((h) => ({ externalId: h.externalId, yours: h.userId === user._id })),
+      plans: plans.map((p) => ({
+        ...p,
+        votes: votes.filter((x) => x.planId === p._id).length,
+        yours: votes.some((x) => x.planId === p._id && x.userId === user._id),
+      })),
+      quests: await Promise.all(
+        quests.map(async (q) => ({
+          ...q,
+          checkins: await Promise.all(
+            checkins
+              .filter((c) => c.questId === q._id)
+              .map(async (c) => ({
+                name: names.get(c.userId) ?? "Traveller",
+                yours: c.userId === user._id,
+                method: c.method,
+                points: c.points,
+                photo: c.photoId ? await ctx.storage.getUrl(c.photoId) : null,
+                id: c._id,
+              })),
+          ),
+        })),
+      ),
+    };
+  },
+});
+
+export const heart = mutation({
+  args: { guest, tripId: v.id("trips"), externalId: v.string() },
+  handler: async (ctx, args) => {
+    const { user } = await requireMember(ctx, args.tripId, args.guest);
+    const old = await ctx.db
+      .query("hearts")
+      .withIndex("by_trip_place", (q) => q.eq("tripId", args.tripId).eq("externalId", args.externalId).eq("userId", user._id))
+      .unique();
+    if (old) await ctx.db.delete("hearts", old._id);
+    else await ctx.db.insert("hearts", { tripId: args.tripId, userId: user._id, externalId: args.externalId.slice(0, 200) });
+  },
+});
+
+export async function nextOrder(ctx: MutationCtx, tripId: Id<"trips">) {
+  const last = await ctx.db.query("quests").withIndex("by_trip", (q) => q.eq("tripId", tripId)).order("desc").first();
+  return (last?.order ?? 0) + 1;
+}
+
+export const addQuest = mutation({
+  args: { guest, tripId: v.id("trips"), type: v.union(v.literal("main"), v.literal("side")), stop },
+  handler: async (ctx, args) => {
+    await requireMember(ctx, args.tripId, args.guest);
+    const quests = await ctx.db.query("quests").withIndex("by_trip", (q) => q.eq("tripId", args.tripId)).take(80);
+    if (quests.some((q) => q.stop.externalId === args.stop.externalId)) return;
+    if (quests.length >= 60) throw new Error("This trip has enough stops");
+    await ctx.db.insert("quests", { tripId: args.tripId, type: args.type, day: 1, order: await nextOrder(ctx, args.tripId), stop: args.stop });
+  },
+});
+
+export const removeQuest = mutation({
+  args: { guest, tripId: v.id("trips"), questId: v.id("quests") },
+  handler: async (ctx, args) => {
+    await requireMember(ctx, args.tripId, args.guest);
+    const quest = await ctx.db.get("quests", args.questId);
+    if (!quest || quest.tripId !== args.tripId) return;
+    const visited = await ctx.db.query("checkins").withIndex("by_quest_user", (q) => q.eq("questId", args.questId)).first();
+    if (visited) throw new Error("Someone has already checked in here");
+    await ctx.db.delete("quests", args.questId);
+  },
+});

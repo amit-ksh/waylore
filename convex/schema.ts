@@ -3,7 +3,20 @@ import { v } from "convex/values";
 
 export const kind = v.union(v.literal("sight"), v.literal("food"), v.literal("activity"), v.literal("event"));
 
+// A copy of a place, kept on plans and quests so a city refresh cannot break a trip.
+export const stop = v.object({
+  externalId: v.string(),
+  name: v.string(),
+  kind,
+  lat: v.optional(v.number()),
+  lng: v.optional(v.number()),
+  quote: v.optional(v.string()),
+  url: v.optional(v.string()),
+});
+
 export default defineSchema({
+  users: defineTable({ key: v.string(), name: v.string() }).index("by_key", ["key"]),
+
   cities: defineTable({
     key: v.string(),
     name: v.string(),
@@ -16,18 +29,7 @@ export default defineSchema({
     .index("by_key", ["key"])
     .index("by_researched", ["researched"]),
 
-  places: defineTable({
-    cityKey: v.string(),
-    name: v.string(),
-    kind,
-    lat: v.optional(v.number()),
-    lng: v.optional(v.number()),
-    externalId: v.string(),
-    // Set only for ideas found on the web.
-    quote: v.optional(v.string()),
-    url: v.optional(v.string()),
-    searchedAt: v.number(),
-  }).index("by_city", ["cityKey"]),
+  places: defineTable({ cityKey: v.string(), searchedAt: v.number(), ...stop.fields }).index("by_city", ["cityKey", "externalId"]),
 
   answers: defineTable({
     cityKey: v.string(),
@@ -40,4 +42,70 @@ export default defineSchema({
     searchedAt: v.number(),
     expiresAt: v.number(),
   }).index("by_city_question", ["cityKey", "questionKey"]),
+
+  trips: defineTable({
+    name: v.string(),
+    cityKey: v.string(),
+    startDate: v.string(),
+    endDate: v.string(),
+    inviteCode: v.string(),
+    status: v.union(v.literal("planning"), v.literal("voting"), v.literal("active")),
+    building: v.boolean(),
+    planError: v.optional(v.string()),
+  }).index("by_inviteCode", ["inviteCode"]),
+
+  members: defineTable({
+    tripId: v.id("trips"),
+    userId: v.id("users"),
+    role: v.union(v.literal("organiser"), v.literal("friend")),
+    points: v.number(),
+  })
+    .index("by_trip_user", ["tripId", "userId"])
+    .index("by_user", ["userId"]),
+
+  hearts: defineTable({ tripId: v.id("trips"), userId: v.id("users"), externalId: v.string() }).index("by_trip_place", [
+    "tripId",
+    "externalId",
+    "userId",
+  ]),
+
+  // Read only by the owner and by the planner. No query returns another member's row.
+  preferences: defineTable({
+    tripId: v.id("trips"),
+    userId: v.id("users"),
+    interests: v.array(v.string()),
+    pace: v.union(v.literal("easy"), v.literal("full")),
+    foodNeeds: v.string(),
+    dailyLimit: v.optional(v.number()),
+  }).index("by_trip_user", ["tripId", "userId"]),
+
+  plans: defineTable({
+    tripId: v.id("trips"),
+    title: v.string(),
+    stops: v.array(v.object({ day: v.number(), stop })),
+    estCost: v.optional(v.number()),
+    currency: v.optional(v.string()),
+    reasons: v.array(v.string()),
+  }).index("by_trip", ["tripId"]),
+
+  votes: defineTable({ tripId: v.id("trips"), userId: v.id("users"), planId: v.id("plans") }).index("by_trip_user", ["tripId", "userId"]),
+
+  quests: defineTable({
+    tripId: v.id("trips"),
+    type: v.union(v.literal("main"), v.literal("side")),
+    day: v.number(),
+    order: v.number(),
+    stop,
+  }).index("by_trip", ["tripId", "order"]),
+
+  checkins: defineTable({
+    tripId: v.id("trips"),
+    questId: v.id("quests"),
+    userId: v.id("users"),
+    method: v.union(v.literal("verified"), v.literal("visited")),
+    points: v.number(),
+    photoId: v.optional(v.id("_storage")),
+  })
+    .index("by_trip", ["tripId"])
+    .index("by_quest_user", ["questId", "userId"]),
 });

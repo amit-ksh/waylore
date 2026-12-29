@@ -9,4 +9,6 @@ export const searchPool = new Workpool(components.searchPool, { maxParallelism: 
 export const limits = new RateLimiter(components.rateLimiter, {
   newCity: { kind: "fixed window", rate: 20, period: DAY },
   newQuestion: { kind: "fixed window", rate: 60, period: DAY },
+  newPlans: { kind: "fixed window", rate: 60, period: DAY },
+  voice: { kind: "fixed window", rate: 100, period: DAY },
 });

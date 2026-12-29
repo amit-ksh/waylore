@@ -30,10 +30,13 @@ import type { DataModel } from "./dataModel.js";
 type Env = {
   readonly CONVEX_CLOUD_URL: string;
   readonly CONVEX_SITE_URL: string;
+  readonly ASSEMBLYAI_API_KEY: string | undefined;
   readonly FIRECRAWL_API_KEY: string | undefined;
   readonly FIREWORKS_API_KEY: string | undefined;
   readonly FIREWORKS_MODEL: string | undefined;
   readonly GEOAPIFY_API_KEY: string | undefined;
+  readonly SENTRY_DSN: string | undefined;
+  readonly SERVICES_STUB_URL: string | undefined;
 };
 
 /**

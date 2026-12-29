@@ -1,0 +1,197 @@
+// Drives the real local Convex backend; only the outside services are stubbed.
+// Needs `npx convex dev` running with SERVICES_STUB_URL set. See README.
+import { execSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { ConvexHttpClient } from "convex/browser";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { api } from "../../convex/_generated/api";
+import type { Id } from "../../convex/_generated/dataModel";
+// @ts-expect-error plain JavaScript helper
+import { PORT, startStub } from "./stub.mjs";
+
+const url = /VITE_CONVEX_URL=(\S+)/.exec(readFileSync(".env.local", "utf8"))![1];
+const db = new ConvexHttpClient(url);
+const run = Date.now().toString(36);
+const alice = "a".repeat(64);
+const bob = "b".repeat(64);
+const eve = "e".repeat(64);
+let server: { close(): void };
+
+async function until<T>(read: () => Promise<T>, done: (v: T) => boolean, label: string): Promise<T> {
+  for (let i = 0; i < 150; i++) {
+    const value = await read();
+    if (done(value)) return value;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error(`Timed out waiting for ${label}`);
+}
+const stats = async () => (await fetch(`http://127.0.0.1:${PORT}/__stats`)).json() as Promise<{ counts: Record<string, number>; seen: { method: string; path: string; body: string }[] }>;
+
+async function loadCity(name: string) {
+  const key = await db.mutation(api.cities.request, { name });
+  return until(() => db.query(api.cities.get, { key }), (c) => c?.city.status !== "loading", `city ${name}`).then((c) => ({ key, ...c! }));
+}
+async function ask(cityKey: string, question: string) {
+  const id = await db.mutation(api.guide.ask, { cityKey, question });
+  return until(() => db.query(api.guide.get, { id }), (a) => a?.status !== "pending", question).then((a) => ({ id, ...a! }));
+}
+
+beforeAll(async () => {
+  server = await startStub();
+  execSync("npx convex run testing:reset", { stdio: "pipe" });
+  await db.mutation(api.users.save, { guest: alice, name: "Asha" });
+  await db.mutation(api.users.save, { guest: bob, name: "Ben" });
+  await db.mutation(api.users.save, { guest: eve, name: "Eve" });
+});
+afterAll(() => server.close());
+
+let cityKey = "";
+let tripId: Id<"trips">;
+const trip = (guest: string) => db.query(api.trips.get, { guest, tripId });
+
+describe("city and guide", () => {
+  it("shows map places and keeps only web ideas whose quote is on the page", async () => {
+    const city = await loadCity(`alpha ${run}`);
+    cityKey = city.key;
+    expect(city.city).toMatchObject({ status: "ready", researched: true });
+    const names = city.places.map((p) => p.name);
+    expect(names).toEqual(expect.arrayContaining(["City Palace", "Coffee House", "Green Garden"]));
+    expect(names).not.toContain("Invented Tower");
+    const web = city.places.find((p) => p.name === "City Palace" && p.url);
+    expect(web).toMatchObject({ url: "https://example.org/guide" });
+    expect(web!.lat).toBeTypeOf("number");
+  });
+
+  it("does not call any service again for the same city", async () => {
+    const before = (await stats()).counts;
+    await loadCity(`  ALPHA ${run}!`);
+    expect((await stats()).counts).toEqual(before);
+  });
+
+  it("reports a city that does not exist", async () => {
+    expect((await loadCity(`nowhere ${run}`)).city.error).toContain("No city found");
+  });
+
+  it("answers with a quote, then from the store without searching again", async () => {
+    const first = await ask(cityKey, "When was the palace built?");
+    expect(first).toMatchObject({ status: "answered", answer: "It was completed in 1887." });
+    expect(first.quote).toContain("1887");
+    const before = (await stats()).counts;
+    expect((await ask(cityKey, "when was the PALACE built")).id).toBe(first.id);
+    expect((await stats()).counts).toEqual(before);
+  });
+
+  it("says it does not know when a number is not in the quote, or nothing answers", async () => {
+    expect((await ask(cityKey, "How tall is the palace?")).status).toBe("unknown");
+    expect((await ask(cityKey, "Where is the unicorn?")).status).toBe("unknown");
+  });
+
+  it("hides an answer reported as wrong and searches once more", async () => {
+    const answer = await ask(cityKey, "Who opened the palace in which year?");
+    await db.mutation(api.guide.report, { id: answer.id });
+    expect((await db.query(api.guide.get, { id: answer.id }))?.status).toBe("unknown");
+    const before = (await stats()).counts["api.firecrawl.dev"];
+    await ask(cityKey, "Who opened the palace in which year?");
+    expect((await stats()).counts["api.firecrawl.dev"]).toBe(before + 1);
+  });
+
+  it("researches two cities and no more", async () => {
+    expect((await loadCity(`beta ${run}`)).city.researched).toBe(true);
+    const third = await loadCity(`gamma ${run}`);
+    expect(third.city.researched).toBe(false);
+    expect(third.places.length).toBeGreaterThan(0);
+    await expect(db.mutation(api.guide.ask, { cityKey: third.key, question: "Anything here?" })).rejects.toThrow(/research is off/);
+  });
+});
+
+describe("a trip", () => {
+  it("is visible only to members, joined by invite link", async () => {
+    tripId = await db.mutation(api.trips.create, { guest: alice, cityKey, startDate: "2027-01-02", endDate: "2027-01-03" });
+    const made = (await trip(alice))!;
+    expect(made.me.role).toBe("organiser");
+    expect(await trip(eve)).toBeNull();
+    await db.mutation(api.trips.join, { guest: bob, inviteCode: made.trip.inviteCode });
+    await db.mutation(api.trips.join, { guest: bob, inviteCode: made.trip.inviteCode });
+    expect((await trip(bob))!.members.map((m) => m.name)).toEqual(["Asha", "Ben"]);
+    await expect(db.mutation(api.trips.heart, { guest: eve, tripId, externalId: "x" })).rejects.toThrow(/not on this trip/);
+  });
+
+  it("adds events for the dates", async () => {
+    const city = await until(() => db.query(api.cities.get, { key: cityKey }), (c) => c!.places.some((p) => p.kind === "event"), "events");
+    expect(city!.places.find((p) => p.kind === "event")!.name).toBe("Winter Flower Fair");
+  });
+
+  it("toggles hearts", async () => {
+    await db.mutation(api.trips.heart, { guest: alice, tripId, externalId: "geo-Old Temple" });
+    await db.mutation(api.trips.heart, { guest: bob, tripId, externalId: "geo-Old Temple" });
+    expect((await trip(alice))!.hearts).toHaveLength(2);
+    await db.mutation(api.trips.heart, { guest: bob, tripId, externalId: "geo-Old Temple" });
+    expect((await trip(alice))!.hearts).toEqual([{ externalId: "geo-Old Temple", yours: true }]);
+  });
+
+  it("turns speech into preferences and deletes both copies of the recording", async () => {
+    const upload = await db.mutation(api.voice.uploadUrl, { guest: bob });
+    const { storageId } = await (await fetch(upload, { method: "POST", headers: { "content-type": "audio/webm" }, body: new Blob(["sound"]) })).json();
+    const heard = await db.action(api.voice.preferences, { guest: bob, storageId });
+    expect(heard).toMatchObject({ interests: ["gardens", "street food"], foodNeeds: "vegetarian" });
+    const calls = (await stats()).seen.filter((c) => c.path.includes("assemblyai"));
+    expect(calls.some((c) => c.method === "DELETE")).toBe(true);
+    await expect(db.action(api.voice.question, { guest: bob, storageId })).rejects.toThrow();
+  });
+
+  it("never shows one member another's budget", async () => {
+    const wishes = { tripId, interests: ["gardens"], pace: "easy" as const, foodNeeds: "" };
+    await db.mutation(api.planning.savePreferences, { guest: alice, ...wishes, dailyLimit: 5000 });
+    await db.mutation(api.planning.savePreferences, { guest: bob, ...wishes, dailyLimit: 317 });
+    const seenByAlice = JSON.stringify(await trip(alice));
+    expect(seenByAlice).not.toContain("317");
+    expect((await trip(alice))!.members.every((m) => m.answered)).toBe(true);
+    expect((await trip(bob))!.mine!.dailyLimit).toBe(317);
+  });
+
+  it("builds plans within the lowest estimate and locks preferences", async () => {
+    await expect(db.mutation(api.planning.generate, { guest: bob, tripId })).rejects.toThrow(/organiser/);
+    await db.mutation(api.planning.generate, { guest: alice, tripId });
+    const state = (await until(() => trip(alice), (t) => !t!.trip.building && t!.plans.length > 0, "plans"))!;
+    expect(state.trip.status).toBe("voting");
+    for (const plan of state.plans) {
+      expect(plan.currency).toBe("INR");
+      expect(plan.estCost!).toBeLessThanOrEqual(317);
+    }
+    const sent = (await stats()).seen.filter((c) => c.path.includes("fireworks")).map((c) => c.body).join();
+    expect(sent).not.toContain("317");
+    await expect(db.mutation(api.planning.savePreferences, { guest: bob, tripId, interests: [], pace: "full", foodNeeds: "", dailyLimit: 1 })).rejects.toThrow(/locked/);
+  });
+
+  it("counts one vote per member and lets the organiser lock a plan", async () => {
+    const planId = (await trip(alice))!.plans[0]._id;
+    await db.mutation(api.planning.vote, { guest: alice, tripId, planId });
+    await db.mutation(api.planning.vote, { guest: bob, tripId, planId });
+    await db.mutation(api.planning.vote, { guest: bob, tripId, planId });
+    expect((await trip(bob))!.plans[0]).toMatchObject({ votes: 2, yours: true });
+    await expect(db.mutation(api.planning.choose, { guest: bob, tripId, planId })).rejects.toThrow(/organiser/);
+    await db.mutation(api.planning.choose, { guest: alice, tripId, planId });
+    const state = (await trip(alice))!;
+    expect(state.trip.status).toBe("active");
+    expect(state.quests.some((q) => q.type === "main")).toBe(true);
+    expect(state.quests.some((q) => q.type === "side")).toBe(true);
+    expect(new Set(state.quests.map((q) => q.stop.externalId)).size).toBe(state.quests.length);
+  });
+
+  it("scores check-ins: visited first, upgraded to verified on arrival, never twice", async () => {
+    const quest = (await trip(alice))!.quests.find((q) => q.type === "main")!;
+    const at = { guest: alice, tripId, questId: quest._id };
+    expect(await db.mutation(api.checkins.checkIn, at)).toEqual({ method: "visited", gained: 30 });
+    expect(await db.mutation(api.checkins.checkIn, { ...at, lat: 0, lng: 0 })).toEqual({ method: "visited", gained: 0 });
+    expect(await db.mutation(api.checkins.checkIn, { ...at, lat: quest.stop.lat, lng: quest.stop.lng })).toEqual({ method: "verified", gained: 70 });
+    expect(await db.mutation(api.checkins.checkIn, { ...at, lat: quest.stop.lat, lng: quest.stop.lng })).toEqual({ method: "verified", gained: 0 });
+    expect((await trip(alice))!.me.points).toBe(100);
+    await expect(db.mutation(api.trips.removeQuest, { guest: alice, tripId, questId: quest._id })).rejects.toThrow(/checked in/);
+  });
+
+  it("stops an old invite link after a reset", async () => {
+    const old = (await trip(alice))!.trip.inviteCode;
+    await db.mutation(api.trips.resetInvite, { guest: alice, tripId });
+    await expect(db.mutation(api.trips.join, { guest: eve, inviteCode: old })).rejects.toThrow(/no longer works/);
+  });
+});

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TTL, answerTtl, checkAnswer, normalize, quoteOnPage } from "../convex/lib/rules";
+import { TTL, answerTtl, checkAnswer, normalize, quoteOnPage } from "../../convex/lib/rules";
 
 const page = "The glass house was completed in 1889.\nEntry to the garden costs ₹30 for adults.";
 

@@ -26,3 +26,13 @@ export const ideas = internalAction({
   handler: async (ctx: ActionCtx, { city, query }): Promise<Idea[]> =>
     findIdeas(city, await searchCache.fetch(ctx, { query })),
 });
+
+export const locate = internalAction({
+  args: { name: v.string(), city: v.string(), lat: v.number(), lng: v.number() },
+  handler: async (_ctx, args): Promise<{ lat: number; lng: number } | null> => services.locatePlace(args.name, args.city, args.lat, args.lng),
+});
+
+export const costs = internalAction({
+  args: { city: v.string(), places: v.array(v.object({ id: v.string(), name: v.string(), kind: v.string() })) },
+  handler: async (_ctx, { city, places }): Promise<services.Costs | null> => services.estimateCosts(city, places),
+});

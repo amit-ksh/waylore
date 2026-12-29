@@ -1,0 +1,86 @@
+// Stands in for Geoapify, Firecrawl, Fireworks and AssemblyAI during automated tests.
+import { createServer } from "node:http";
+
+export const PORT = 4599;
+const CITY = { lat: 12.9716, lon: 77.5946 };
+const PALACE = "The City Palace was completed in 1887 and welcomes visitors all week.";
+const GARDEN = "Green Garden is loved for its glass house and quiet morning walks.";
+const DOSA = "Dosa Corner has served crisp dosas to long queues for decades.";
+const FAIR = "The Winter Flower Fair returns to the city this January.";
+
+const counts = {};
+const seen = [];
+
+export function startStub(port = PORT) {
+  const server = createServer(async (req, res) => {
+    const url = new URL(req.url, "http://stub");
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const raw = Buffer.concat(chunks).toString();
+    const send = (body, status = 200) => {
+      res.writeHead(status, { "content-type": "application/json" });
+      res.end(JSON.stringify(body));
+    };
+    if (url.pathname === "/__stats") return send({ counts, seen });
+    const host = url.pathname.split("/")[1];
+    counts[host] = (counts[host] ?? 0) + 1;
+    seen.push({ method: req.method, path: url.pathname, body: host.includes("assemblyai") ? "" : raw });
+
+    if (host === "api.geoapify.com") {
+      if (url.pathname.endsWith("/places")) {
+        const [group] = url.searchParams.get("categories").split(/[.,]/);
+        const names = { tourism: ["City Palace", "Old Temple", "Art Museum"], catering: ["Dosa Corner", "Coffee House"], entertainment: ["Boat Club", "Green Garden"] }[group];
+        return send({ features: names.map((name, i) => ({ properties: { name, lat: CITY.lat + i * 0.002, lon: CITY.lon + group.length * 0.001, place_id: `geo-${name}` } })) });
+      }
+      const text = url.searchParams.get("text");
+      if (text.includes("nowhere")) return send({ features: [] });
+      if (text.includes(",")) return send({ features: [{ properties: { lat: CITY.lat + 0.001, lon: CITY.lon + 0.001, result_type: "amenity", rank: { confidence: 0.9 } } }] });
+      return send({ features: [{ properties: { city: text.replace(/\b\w/g, (c) => c.toUpperCase()), country: "Testland", ...CITY } }] });
+    }
+
+    if (host === "api.firecrawl.dev") {
+      const { query } = JSON.parse(raw);
+      const events = query.startsWith("events in");
+      return send({ success: true, data: { web: [{ url: events ? "https://example.org/events" : "https://example.org/guide", title: "Guide", markdown: events ? FAIR : `${PALACE}\n\n${GARDEN}\n\n${DOSA}` }] } });
+    }
+
+    if (host === "api.fireworks.ai") {
+      const { messages } = JSON.parse(raw);
+      const user = messages[1].content;
+      const reply = (value) => send({ choices: [{ message: { content: JSON.stringify(value) } }] });
+      const page = /<page url="([^"]+)">/.exec(user)?.[1];
+      if (user.startsWith("List up to 12")) {
+        if (page.endsWith("events")) return reply({ ideas: [{ name: "Winter Flower Fair", kind: "event", quote: FAIR, url: page }] });
+        return reply({
+          ideas: [
+            { name: "City Palace", kind: "sight", quote: PALACE, url: page },
+            { name: "Green Garden", kind: "activity", quote: GARDEN, url: page },
+            { name: "Dosa Corner", kind: "food", quote: DOSA, url: page },
+            { name: "Invented Tower", kind: "sight", quote: "The Invented Tower is the tallest thing in town by far.", url: page },
+          ],
+        });
+      }
+      if (user.startsWith("Question about")) {
+        if (/unicorn/i.test(user.split("<page")[0])) return reply({ answer: "" });
+        if (/how tall/i.test(user.split("<page")[0])) return reply({ answer: "It is 45 metres tall.", quote: PALACE, url: page });
+        return reply({ answer: "It was completed in 1887.", quote: PALACE, url: page });
+      }
+      if (user.includes('"currency"')) {
+        const places = JSON.parse(user.slice(user.indexOf("\n") + 1));
+        return reply({ currency: "inr", costs: Object.fromEntries(places.map((p) => [p.id, p.kind === "food" ? 200 : 100])) });
+      }
+      return reply({ interests: ["gardens", "street food"], pace: "easy", foodNeeds: "vegetarian" });
+    }
+
+    if (host === "api.assemblyai.com") {
+      if (url.pathname.endsWith("/upload")) return send({ upload_url: "https://cdn.example/audio" });
+      if (req.method === "POST") return send({ id: "t1" });
+      if (req.method === "DELETE") return send({});
+      return send({ status: "completed", text: "I love gardens and street food, slow mornings, vegetarian." });
+    }
+    send({ error: "unknown" }, 404);
+  });
+  return new Promise((resolve) => server.listen(port, "127.0.0.1", () => resolve(server)));
+}
+
+if (process.argv[1]?.endsWith("stub.mjs")) await startStub();

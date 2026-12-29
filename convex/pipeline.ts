@@ -1,9 +1,22 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
-import { internalAction } from "./_generated/server";
-import { geoCache, ideasCache, placesCache, searchCache } from "./lib/caches";
+import { internalAction, type ActionCtx } from "./_generated/server";
+import { geoCache, ideasCache, locateCache, placesCache, searchCache } from "./lib/caches";
+import type { Idea } from "./lib/ideas";
+import type { Stop } from "./lib/planner";
+import { report } from "./lib/report";
 import { TTL, answerTtl, checkAnswer, normalize, questionQuery } from "./lib/rules";
-import { askModel } from "./lib/services";
+import { askModel, type City } from "./lib/services";
+
+/** Gives web ideas a map position, so they can be shown and checked into. Events keep none. */
+async function locate(ctx: ActionCtx, ideas: Idea[], city: City): Promise<Stop[]> {
+  const out: Stop[] = [];
+  for (const idea of ideas) {
+    const point = idea.kind === "event" ? null : await locateCache.fetch(ctx, { name: idea.name, city: city.name, lat: city.lat, lng: city.lng });
+    out.push({ ...idea, ...(point ?? {}) });
+  }
+  return out;
+}
 
 const message = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong");
 
@@ -18,15 +31,16 @@ export const loadCity = internalAction({
       }
       // Map places first, so the screen fills before the slower web research.
       const places = await placesCache.fetch(ctx, { lat: geo.lat, lng: geo.lng });
-      await ctx.runMutation(internal.cities.savePlaces, { cityKey: key, source: "map", places });
+      await ctx.runMutation(internal.cities.savePlaces, { cityKey: key, places });
 
       if (await ctx.runMutation(internal.cities.claimResearch, { key })) {
         const query = normalize(`best things to do, food and events in ${geo.name} ${geo.country}`);
         const ideas = await ideasCache.fetch(ctx, { city: geo.name, query });
-        await ctx.runMutation(internal.cities.savePlaces, { cityKey: key, source: "web", places: ideas });
+        await ctx.runMutation(internal.cities.savePlaces, { cityKey: key, places: await locate(ctx, ideas, geo) });
       }
       await ctx.runMutation(internal.cities.finish, { key, name: geo.name, country: geo.country });
     } catch (e) {
+      await report("loadCity", e);
       await ctx.runMutation(internal.cities.finish, { key, error: message(e) });
     }
   },
@@ -51,9 +65,24 @@ export const answerQuestion = internalAction({
           : { status: "unknown" as const, ttl: TTL.unknown }),
       });
     } catch (e) {
-      console.error(message(e));
+      await report("answerQuestion", e);
       // Expires at once, so asking again retries.
       await ctx.runMutation(internal.guide.save, { id, status: "error", ttl: 0 });
+    }
+  },
+});
+
+/** Events for a trip's dates, stored with the city. Only for researched cities. */
+export const loadEvents = internalAction({
+  args: { cityKey: v.string(), city: v.string(), start: v.string(), end: v.string() },
+  handler: async (ctx, { cityKey, city, start, end }) => {
+    try {
+      const query = normalize(`events in ${city} from ${start} to ${end}`);
+      const ideas = await ideasCache.fetch(ctx, { city, query });
+      const places = ideas.filter((i) => i.kind === "event");
+      await ctx.runMutation(internal.cities.savePlaces, { cityKey, places });
+    } catch (e) {
+      await report("loadEvents", e);
     }
   },
 });
