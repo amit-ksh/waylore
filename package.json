@@ -1,0 +1,33 @@
+{
+  "name": "waylore",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "convex dev --start \"vite --open\"",
+    "dev:web": "vite",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p convex/tsconfig.json",
+    "test": "vitest run",
+    "build": "npm run typecheck && vite build"
+  },
+  "dependencies": {
+    "@convex-dev/action-cache": "^0.3.2",
+    "@convex-dev/rate-limiter": "^0.5.0",
+    "@convex-dev/react-query": "^0.1.0",
+    "@convex-dev/workpool": "^0.5.1",
+    "@tanstack/react-query": "^5.109.0",
+    "convex": "^1.52.0",
+    "motion": "^15.0.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

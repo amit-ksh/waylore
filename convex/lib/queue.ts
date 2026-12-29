@@ -1,0 +1,12 @@
+import { Workpool } from "@convex-dev/workpool";
+import { RateLimiter, DAY } from "@convex-dev/rate-limiter";
+import { components } from "../_generated/api";
+
+// Firecrawl's free plan allows two requests at once.
+export const searchPool = new Workpool(components.searchPool, { maxParallelism: 2 });
+
+// A ceiling on new outside work per day. Cached results are not counted.
+export const limits = new RateLimiter(components.rateLimiter, {
+  newCity: { kind: "fixed window", rate: 20, period: DAY },
+  newQuestion: { kind: "fixed window", rate: 60, period: DAY },
+});
