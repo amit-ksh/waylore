@@ -43,7 +43,7 @@ npx convex run check:services
 | WorkOS client ID | Visitors use a guest identity tied to their browser |
 | Sentry DSN | No error reporting |
 
-**WorkOS:** sign-in is on, using the client ID in `convex/lib/publicConfig.ts`. Add `<your app's address>/callback` as a redirect URI, and the address as an allowed origin, in that WorkOS environment (`http://localhost:5173/callback` for local use). Exploring needs no sign-in. Empty the ID to use guest identities instead.
+**WorkOS:** sign-in is on, using the client ID in `convex/lib/publicConfig.ts`. Add `<your app's address>/callback` as a redirect URI, and the address as an allowed origin, in that WorkOS environment (`http://localhost:5173/callback` for local use). If people sign in at WorkOS but the app still shows "Sign in", check `WORKOS_ISSUER_ID` in the same file: WorkOS signs tokens in the name of the environment's main client, which can differ from your client ID. Exploring needs no sign-in. Empty the ID to use guest identities instead.
 
 **Sentry in the browser:** set `VITE_SENTRY_DSN` in `.env.local`.
 
