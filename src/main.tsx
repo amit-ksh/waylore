@@ -10,10 +10,12 @@ import { WORKOS_CLIENT_ID } from "../convex/lib/publicConfig";
 import App from "./App";
 import { ErrorBoundary, reportProblem } from "./errors";
 import { GuestSession, WorkosSession } from "./session";
-import { startOffline } from "./offline";
+import { APP_LINK, startNative } from "./native";
+import { isNative, startOffline } from "./offline";
 import "./theme.css";
 
 startOffline();
+void startNative();
 
 // The browser walkthrough cannot sign in, so it starts the dev server with VITE_GUEST_ONLY=1.
 const workosId = import.meta.env.VITE_GUEST_ONLY === "1" ? "" : WORKOS_CLIENT_ID;
@@ -41,7 +43,7 @@ function providers(children: React.ReactNode) {
     // devMode keeps the refresh token in local storage, needed without a custom WorkOS domain.
     <AuthKitProvider
       clientId={workosId}
-      redirectUri={`${location.origin}/callback`}
+      redirectUri={`${isNative() ? APP_LINK : location.origin}/callback`}
       onRedirectCallback={() => {
         let back = "/trips";
         try {

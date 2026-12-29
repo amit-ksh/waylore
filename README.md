@@ -67,7 +67,10 @@ Also used: Fireworks (language model), Geoapify (places and routes), MapLibre wi
 - **Nothing is fetched twice** while a stored response is fresh: places for 30 days, searches for 7.
 - **Answers need a quote.** The sentence must be on the page. If the answer has a number or name the sentence lacks, only the sentence is shown. This does not prove the answer follows from the sentence, so both are shown.
 - **Side quests need no plan.** The first one starts a free-roaming adventure, which becomes a trip once it has dates.
-- **Location** stays in the browser, except for a route or a check-in. It is never stored.
+- **Location** stays on the device, except for a route, a check-in or sharing with a crew. Only sharing stores it: the latest position, for one trip, deleted when it stops or after 2 hours.
+- **Daily challenges** are the same three for everyone each day. The server counts them and pays once.
+- **Offline:** save a city and its map, places, photos and your quests open without a signal. Check-ins made offline are sent later. New quests, routes and Pip's answers need a connection.
+- **Pip's voice** is the device's own, so nothing is sent anywhere.
 - **Budgets are private.** No query returns another member's limit. Plan prices are AI estimates and can hint at the lowest limit.
 - **Plans are built by code** from stored places; the model never adds a stop.
 - **Check-ins** within 150 m count as being there (100 XP, 40 for a side quest); further away they count as visited (30 and 10). Location can be faked.
@@ -80,6 +83,17 @@ npx convex deploy --cmd "npm run build"
 ```
 
 Then host `dist/`. `vercel.json` sends every path to the app. Set the keys on the production deployment too, and leave `SERVICES_STUB_URL` and `ALLOW_GUESTS` unset.
+
+## Phone apps
+
+The same app runs on Android and iOS through [Capacitor](https://capacitorjs.com). The projects are in `android/` and `ios/`.
+
+```bash
+npm run app:android   # needs the Android SDK and JDK 21; makes android/app/build/outputs/apk/debug/app-debug.apk
+npm run app:ios       # needs a Mac with Xcode
+```
+
+Set `VITE_CONVEX_URL` to the live backend and `VITE_APP_URL` to the website before building, or the app has nothing to talk to. In WorkOS, add the redirect `app.waylore://auth/callback` and the origins `https://localhost` (Android) and `capacitor://localhost` (iOS). `.github/workflows/apps.yml` builds both without any of this installed.
 
 ## Test
 

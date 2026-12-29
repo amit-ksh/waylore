@@ -10,6 +10,7 @@ import { useGuideSubject } from "./Guide";
 import { Hud, Level, MapButtons } from "./Hud";
 import { datesText, go, reason, share } from "./lib";
 import { Panel, type Snap } from "./Panel";
+import { siteUrl } from "./native";
 import { isSaved, useKept, useOnline } from "./offline";
 import { useSession } from "./session";
 import Plan from "./trip/Plan";
@@ -70,7 +71,7 @@ function Open({ data, tripId, tab, going }: { data: TripData; tripId: Id<"trips"
   const target = data.quests.find((q) => q._id === going);
   if (target) return <Go key={going} data={data} tripId={tripId} quest={target} onEnd={() => go(`/trip/${tripId}?tab=quest`, true)} />;
 
-  const link = `${location.origin}/join/${trip.inviteCode}`;
+  const link = `${siteUrl()}/join/${trip.inviteCode}`;
   const invite = async () => {
     const what = await share({ title: trip.name, text: `Join our ${trip.name}`, url: link }, link);
     if (what === "copied") toast({ text: "Invite link copied" });

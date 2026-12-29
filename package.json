@@ -10,7 +10,9 @@
     "test": "vitest run tests/unit",
     "build": "npm run typecheck && vite build",
     "test:e2e": "node tests/run.mjs e2e",
-    "test:ui": "node tests/run.mjs ui"
+    "test:ui": "node tests/run.mjs ui",
+    "app:android": "npm run build && cap sync android && cd android && gradlew assembleDebug",
+    "app:ios": "npm run build && cap sync ios && cap open ios"
   },
   "dependencies": {
     "@capacitor-community/text-to-speech": "^9.0.1",

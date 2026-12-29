@@ -57,6 +57,16 @@
 <tr><td>Routes from where someone stands</td><td>Never</td></tr>
 </table></div>
 
+<h2>Without a connection</h2>
+<ul>
+<li>Saving a city stores about 100 pieces of map, its places and photos, and the app itself on the device.</li>
+<li>The map looks online first and falls back to what is saved. A service worker does the same for the app on the web; the phone apps carry it with them.</li>
+<li>Check-ins wait on the device and are sent in order. The server still decides what they are worth.</li>
+</ul>
+
+<h2>Phone apps</h2>
+<p>Capacitor puts the same build inside an Android and an iOS app. Signing in uses the phone's own browser and returns by link. Only sign-in and invite links can open the app from outside.</p>
+
 <h2>Scaling</h2>
 <ul>
 <li>Results belong to a city, not a person, so the second visitor costs nothing.</li>
@@ -80,7 +90,8 @@
 <h2>Privacy and safety</h2>
 <ul>
 <li>No query returns another member's budget. Plan prices can still hint at the lowest one, and the app says so.</li>
-<li>Location stays in the browser, except for a route or a check-in. Check-ins store "was here" or "visited", not where the person stood.</li>
+<li>Crew sharing keeps one latest position for one trip, and deletes it when it stops or after 2 hours.</li>
+<li>Otherwise location stays in the browser, except for a route or a check-in. Check-ins store "was here" or "visited", not where the person stood.</li>
 <li>Recordings are deleted from Convex and AssemblyAI once written down.</li>
 <li>Trips are for members only. Invite links are random and can be replaced.</li>
 <li>Web pages are treated as data. The model that reads them can change nothing.</li>

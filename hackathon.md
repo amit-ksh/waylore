@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** accounts/fireworks/models/glm-5p3-flash (Fireworks, changeable with `FIREWORKS_MODEL`); AssemblyAI assemblyai-stt-3-7 / universal-2 (speech)
 - **Started:** 2026-12-29T11:45:07Z
-- **Last updated:** 2026-12-29T17:33:22Z
+- **Last updated:** 2026-12-29T18:31:05Z
 
 ## Partner evidence
 
@@ -79,3 +79,11 @@ turn-by-turn routes, check-in rewards, levels and badges. Added an original
 mascot modelled in code, a new logo and one design system
 (`src/world/`, `src/Go.tsx`, `src/Reward.tsx`, `art/`, `src/theme.css`). Checked
 on an Android phone with the real services, using a guest identity.
+
+### 2026-12-29 - working tree
+Added daily challenges and streaks counted on the server, sharing a position
+with a trip's crew for up to two hours, saved cities that open without a
+connection, and spoken answers and turns (`convex/lib/daily.ts`,
+`convex/crew.ts`, `src/offline.ts`, `src/speech.ts`). Added Android and iOS
+projects around the same app (`capacitor.config.ts`, `src/native.ts`). Neither
+has been built yet. Convex features: scheduled functions.

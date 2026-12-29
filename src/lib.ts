@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { shareLink } from "./native";
+import { isNative } from "./offline";
 
 export function go(path: string, replace = false) {
   history[replace ? "replaceState" : "pushState"](null, "", path);
@@ -12,12 +14,16 @@ export const onPhone = () => matchMedia("(pointer: coarse)").matches;
 /** Shares through the phone's own sheet, or copies. Resolves to what happened. */
 export async function share(data: ShareData, copy: string): Promise<"shared" | "copied" | "closed"> {
   try {
+    if (isNative()) {
+      await shareLink(data);
+      return "shared";
+    }
     if (onPhone() && navigator.share) {
       await navigator.share(data);
       return "shared";
     }
   } catch (e) {
-    if ((e as Error).name === "AbortError") return "closed";
+    if ((e as Error).name === "AbortError" || /cancell?ed/i.test((e as Error).message)) return "closed";
   }
   await navigator.clipboard.writeText(copy);
   return "copied";

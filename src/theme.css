@@ -29,8 +29,8 @@
   --r-s: 16px;
   --r-m: 24px;
   --r-l: 34px;
-  --edge-top: max(12px, env(safe-area-inset-top));
-  --edge-bottom: max(14px, env(safe-area-inset-bottom));
+  --edge-top: max(12px, var(--safe-area-inset-top, env(safe-area-inset-top)));
+  --edge-bottom: max(14px, var(--safe-area-inset-bottom, env(safe-area-inset-bottom)));
   --font: "Gabarito Variable", system-ui, sans-serif;
 }
 
@@ -291,7 +291,7 @@ li:nth-child(3n) > .face, .faces .face:nth-child(3n) { background: var(--activit
 .sheet::backdrop { background: rgb(16 19 15 / 0.45); opacity: 0; transition: opacity 0.3s, overlay 0.3s allow-discrete, display 0.3s allow-discrete; }
 .sheet[open]::backdrop { opacity: 1; }
 @starting-style { .sheet[open]::backdrop { opacity: 0; } }
-.sheet-in { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; padding: 18px 20px max(24px, env(safe-area-inset-bottom)); }
+.sheet-in { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; padding: 18px 20px max(24px, var(--edge-bottom)); }
 .sheet-in:has(> .askbar) { display: flex; flex-direction: column; min-height: 100%; }
 
 .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 4px; text-align: center; }
@@ -311,7 +311,7 @@ li:nth-child(3n) > .face, .faces .face:nth-child(3n) { background: var(--activit
 .talk.live::before { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 4px solid var(--event); animation: ripple 1.4s ease-out infinite; }
 @keyframes ripple { to { transform: scale(1.5); opacity: 0; } }
 .asked { justify-self: end; align-self: flex-end; max-width: 85%; padding: 12px 16px; border-radius: 22px 22px 6px 22px; background: var(--ink); color: #fff; font-weight: 550; overflow-wrap: anywhere; }
-.askbar { position: sticky; bottom: 0; margin: auto -20px calc(-1 * max(24px, env(safe-area-inset-bottom))); padding: 12px 20px max(16px, env(safe-area-inset-bottom)); background: var(--card); }
+.askbar { position: sticky; bottom: 0; margin: auto -20px calc(-1 * max(24px, var(--edge-bottom))); padding: 12px 20px max(16px, var(--edge-bottom)); background: var(--card); }
 
 /* --- progress --- */
 .ring { position: relative; display: grid; place-items: center; width: var(--size, 116px); height: var(--size, 116px); flex: none; text-align: center; line-height: 1; }
@@ -350,7 +350,7 @@ li:nth-child(3n) > .face, .faces .face:nth-child(3n) { background: var(--activit
 
 /* --- reward --- */
 .reward { width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden auto; color: var(--ink); background: radial-gradient(circle at 50% 34%, #fbffe0 0, #e6fb84 32%, var(--lime) 70%); }
-.reward-in { position: relative; min-height: 100%; display: grid; justify-items: center; align-content: center; gap: 16px; padding: 32px 24px max(28px, env(safe-area-inset-bottom)); text-align: center; }
+.reward-in { position: relative; min-height: 100%; display: grid; justify-items: center; align-content: center; gap: 16px; padding: 32px 24px max(28px, var(--edge-bottom)); text-align: center; }
 .rays { position: absolute; left: 50%; top: 32%; width: 130vmax; height: 130vmax; margin: -65vmax 0 0 -65vmax; background: repeating-conic-gradient(rgb(255 255 255 / 0.32) 0 9deg, transparent 9deg 22deg); mask: radial-gradient(circle, #000 0, transparent 62%); animation: rays 40s linear infinite; }
 @keyframes rays { to { rotate: 1turn; } }
 .bits { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }

@@ -4,7 +4,8 @@ import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
 import { useConvexAuth } from "convex/react";
 import { useAuth } from "@workos-inc/authkit-react";
 import { api } from "../convex/_generated/api";
-import { forgetPerson, useKept, useOnline } from "./offline";
+import { openOutside } from "./native";
+import { forgetPerson, isNative, useKept, useOnline } from "./offline";
 
 export type Session = {
   /** Spread into every call that needs to know who is asking. */
@@ -61,7 +62,7 @@ export function GuestSession({ children }: { children: ReactNode }) {
 }
 
 export function WorkosSession({ children }: { children: ReactNode }) {
-  const { user, signIn, signOut } = useAuth();
+  const { user, signIn, signOut, getSignInUrl } = useAuth();
   const { isAuthenticated } = useConvexAuth();
   const profile = useProfile({}, isAuthenticated, user?.firstName ?? "Traveller");
   return (
@@ -70,8 +71,10 @@ export function WorkosSession({ children }: { children: ReactNode }) {
           try {
             sessionStorage.setItem("waylore-return", location.pathname + location.search);
           } catch {}
-          void signIn();
-        }, signOut: () => { forgetPerson(); void signOut(); } }}>
+          // Inside the app, signing in happens in the phone's own browser: Google refuses embedded ones.
+          if (isNative()) void getSignInUrl().then(openOutside);
+          else void signIn();
+        }, signOut: () => { forgetPerson(); if (isNative()) void signOut({ navigate: false }).finally(() => location.replace("/")); else void signOut(); } }}>
       {children}
     </Context.Provider>
   );

@@ -1,0 +1,37 @@
+# Builds both phone apps in the cloud. Start it by hand from the Actions tab.
+# Set the repository variables VITE_CONVEX_URL and VITE_APP_URL first: the apps need a live backend.
+name: Phone apps
+on: workflow_dispatch
+permissions:
+  contents: read
+env:
+  VITE_CONVEX_URL: ${{ vars.VITE_CONVEX_URL }}
+  VITE_APP_URL: ${{ vars.VITE_APP_URL }}
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+      - run: npm run build && npx cap sync android
+      - run: ./gradlew assembleDebug --no-daemon
+        working-directory: android
+      - uses: actions/upload-artifact@v4
+        with: { name: waylore-android, path: android/app/build/outputs/apk/debug/app-debug.apk }
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run build && npx cap sync ios
+      # For the simulator, which needs no Apple account.
+      - run: xcodebuild -project App.xcodeproj -scheme App -sdk iphonesimulator -configuration Debug -derivedDataPath build CODE_SIGNING_ALLOWED=NO
+        working-directory: ios/App
+      - uses: actions/upload-artifact@v4
+        with: { name: waylore-ios-simulator, path: ios/App/build/Build/Products/Debug-iphonesimulator/App.app }
