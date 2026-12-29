@@ -86,6 +86,12 @@ try {
   await button(a, "Eat").click();
   await a.waitForFunction(() => [...document.querySelectorAll(".pin")].every((p) => p.classList.contains("food")));
   await button(a, "All", true).click();
+  // The camera glides back to frame everything; the best known place must end up in view, clear of the panel.
+  await a.waitForFunction(() => {
+    const b = document.querySelector('.pin[aria-label^="City Palace, sight"]')?.getBoundingClientRect();
+    return b && b.left > document.querySelector(".panel").getBoundingClientRect().right && b.right < innerWidth && b.top > 0 && b.bottom < innerHeight;
+  });
+  await a.waitForTimeout(1200);
   await a.getByRole("button", { name: /^City Palace, sight/ }).click({ force: true });
   await a.getByText("completed in 1887").waitFor();
   await look(a, "04-place-desktop");

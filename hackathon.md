@@ -2,7 +2,7 @@
 
 - **Project:** Waylore
 - **Event:** Build Break
-- **What it does:** Type a city to find things to do, plan with friends by voice with private budgets, then play the plan as a main quest with side quests and a guide that quotes its sources.
+- **What it does:** A map that turns a city into side quests: find things to do, follow a real route, check in and level up. Friends can plan a trip together by voice with private budgets, and a guide quotes its sources.
 - **Live app:** not deployed
 - **Repo:** none
 - **Frontend:** not deployed
@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** accounts/fireworks/models/glm-5p3-flash (Fireworks, changeable with `FIREWORKS_MODEL`); AssemblyAI assemblyai-stt-3-7 / universal-2 (speech)
 - **Started:** 2026-12-29T11:45:07Z
-- **Last updated:** 2026-12-29T12:50:11Z
+- **Last updated:** 2026-12-29T17:33:22Z
 
 ## Partner evidence
 
@@ -21,7 +21,7 @@
 - **WorkOS:** AuthKit sign-in to plan, save and check in; exploring is open to all (`convex/auth.config.ts`, `convex/lib/publicConfig.ts`, `src/main.tsx`, `src/session.tsx`)
 - **Firecrawl:** searches the web and reads pages for ideas, events and guide answers (`convex/lib/services.ts`, `convex/external.ts`)
 - **AssemblyAI:** turns spoken wishes and questions into text, then deletes the recording and the transcript (`convex/voice.ts`)
-- **Sentry:** error capture in the React app and reports from failed background jobs, both off until a DSN is set (`src/main.tsx`, `convex/lib/report.ts`)
+- **Sentry:** error capture in the React app and reports from failed background jobs, both off until a DSN is set (`src/errors.tsx`, `convex/lib/report.ts`)
 
 ## Log
 
@@ -59,3 +59,23 @@ First run against the real services. Fixed a name check that rejected every web
 idea on long pages, gave events their own dated search, tightened map places and
 pins, and turned on WorkOS sign-in (`convex/lib/ideas.ts`,
 `convex/lib/services.ts`, `convex/check.ts`, `convex/lib/publicConfig.ts`).
+
+### 2026-12-29 - 3f1866f
+Redesigned every screen around real photos from Wikipedia, each with its credit.
+Rebuilt the planner so picked places are always included and days stay in one
+area. Places rank by how many pages mention them. The guide shows the quoted
+sentence alone when an answer goes beyond it (`convex/lib/planner.ts`,
+`convex/lib/rules.ts`, `convex/lib/services.ts`).
+
+### 2026-12-29 - 26aa9fc
+Side quests can be started from the map with no plan. Added routes along real
+streets, where a traveller's own position is used once and never stored, and a
+passport counted from check-ins (`convex/routes.ts`, `convex/trips.ts`,
+`convex/users.ts`). Convex features: actions, components, indexes.
+
+### 2026-12-29 - b953e44
+Made the map the app: a globe that flies down to a city, photo pins,
+turn-by-turn routes, check-in rewards, levels and badges. Added an original
+mascot modelled in code, a new logo and one design system
+(`src/world/`, `src/Go.tsx`, `src/Reward.tsx`, `art/`, `src/theme.css`). Checked
+on an Android phone with the real services, using a guest identity.
