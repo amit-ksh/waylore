@@ -120,7 +120,7 @@ export function Panel({ label, head, snap = "half", onSnap, peek = 190, fit, doc
   const sliding = !wide && !fit;
   const hidden = sliding ? full - heights[snap] : 0;
   return (
-    <motion.main ref={root} className={`panel ${fit && !wide ? "fit" : ""} ${dock ? "" : "low"}`} aria-label={label} style={sliding ? { y, height: full } : undefined} data-snap={sliding ? snap : undefined}>
+    <motion.main ref={root} className={`panel ${fit ? (wide ? "snug" : "fit") : ""} ${dock ? "" : "low"} ${pip === undefined ? "" : "with-pip"}`} aria-label={label} style={sliding ? { y, height: full } : undefined} data-snap={sliding ? snap : undefined}>
       {pip !== undefined && <span className="panel-pip"><Pip pose={pip} size={118} /></span>}
       {sliding && onSnap && (
         <button type="button" className="grip" aria-label={snap === "peek" ? "Show more" : "Show the map"} onClick={() => onSnap(snap === "peek" ? "half" : "peek")}><span /></button>

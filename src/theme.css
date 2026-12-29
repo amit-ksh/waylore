@@ -140,7 +140,7 @@ img { display: block; max-width: 100%; }
 .panel-body { flex: 1; min-height: 0; padding: 0 18px 18px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--well-edge) transparent; }
 .panel.fit .panel-head { padding-top: 18px; }
 .panel.fit .panel-body:first-child, .panel-pip + .panel-body { padding-top: 18px; }
-.panel-foot { position: absolute; left: 0; right: 0; height: 118px; pointer-events: none; background: linear-gradient(rgb(255 255 255 / 0), #fff 46%); }
+.panel-foot { position: absolute; left: 0; right: 0; height: 118px; pointer-events: none; background: linear-gradient(rgb(255 255 255 / 0), #fff 24%); }
 
 /* --- cards --- */
 .card { background: var(--well); border-radius: var(--r-m); padding: 16px; min-width: 0; }
@@ -356,10 +356,11 @@ button.pill[aria-pressed="true"] { background: var(--ink); color: var(--lime); }
 @media (min-width: 900px) {
   :root { --rail: 96px; }
   .panel { left: var(--rail); right: auto; top: 16px; bottom: 16px; width: 408px; border-radius: var(--r-l); box-shadow: var(--lift); }
+  .panel.snug { bottom: auto; max-height: calc(100dvh - 32px); }
+  .panel.with-pip { top: 112px; max-height: calc(100dvh - 128px); }
   .panel .panel-head { padding: 20px 20px 14px; }
   .panel .panel-body { padding: 0 20px 20px; }
   .panel .panel-body:first-child, .panel-pip + .panel-body { padding-top: 20px; }
-  .panel-pip { left: auto; right: 14px; }
   .deck, .plans { margin-inline: -20px; padding-inline: 20px; }
   .deck { flex-direction: column; overflow: visible; }
   .deck > li { flex: none; }
