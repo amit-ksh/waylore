@@ -13,7 +13,7 @@
 - **Auth:** WorkOS (off until a client ID is set; a device-bound guest identity is on by default)
 - **AI models:** accounts/fireworks/models/glm-5p3-flash (Fireworks, changeable with `FIREWORKS_MODEL`); AssemblyAI assemblyai-stt-3-7 / universal-2 (speech)
 - **Started:** 2026-12-29T11:45:07Z
-- **Last updated:** 2026-12-29T12:01:38Z
+- **Last updated:** 2026-12-29T12:13:03Z
 
 ## Partner evidence
 
@@ -46,3 +46,10 @@ and a two-person browser walkthrough found: quests now come only from stored
 places, recordings are deleted on every path, and phone layouts were reordered
 (`src/trip/`, `convex/trips.ts`, `tests/ui/walk.mjs`). Convex features: realtime
 queries.
+
+### 2026-12-29 - 9aa8384
+Checked the outside API calls against their docs and ran the app with a
+realistic number of places. Unreadable model replies are no longer cached, side
+quests and the place list mix kinds, and an accessibility audit is now part of
+the browser walkthrough (`convex/lib/services.ts`, `convex/lib/planner.ts`,
+`tests/ui/walk.mjs`).
