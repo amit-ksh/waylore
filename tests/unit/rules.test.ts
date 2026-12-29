@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TTL, answerTtl, currencyOf, jsonObject, mentions, normalize, plainText, quoteOnPage, sameName, titleFits, vetAnswer, words } from "../../convex/lib/rules";
+import { TTL, answerTtl, currencyOf, jsonObject, mentions, normalize, plainText, quoteOnPage, sameName, sameSpelling, titleFits, vetAnswer, words } from "../../convex/lib/rules";
 
 const page = "The glass house was completed in 1889.\nEntry to the garden costs ₹30 for adults.";
 
@@ -69,6 +69,8 @@ describe("real-world text", () => {
     expect(mentions("A lovely park for children.", "Cubbon Park", "Bengaluru")).toBe(false);
   });
   it("knows when two names are one place", () => {
+    expect(sameSpelling("K. R. Market", "KR Market")).toBe(true);
+    expect(sameSpelling("K. R. Market", "City Market")).toBe(false);
     expect(sameName("Lalbagh Botanical Gardens", "Lalbagh", "Bengaluru")).toBe(true);
     expect(sameName("Jawahar Bal Bhavan Childrens Park", "Cubbon Park", "Bengaluru")).toBe(false);
   });

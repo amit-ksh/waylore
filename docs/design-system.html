@@ -3,156 +3,88 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Waylore: design system</title>
-<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/waylore.css"><script src="assets/waylore.js"></script>
-<style>
-.sw{border-radius:var(--r-md);border:1px solid var(--line);overflow:hidden;background:var(--surface)}
-.sw i{display:block;height:74px}.sw div{padding:10px 12px;font-size:13px}
-.demo{display:flex;flex-wrap:wrap;gap:var(--s3);align-items:center}
-.arts>div{border-radius:80px 80px 16px 16px;overflow:hidden;line-height:0}
-.space i{display:inline-block;background:var(--orange);height:20px;border-radius:4px;vertical-align:middle;margin-right:12px}
-</style>
+<link rel="icon" href="../public/favicon.svg">
+<link rel="stylesheet" href="../src/theme.css"><link rel="stylesheet" href="docs.css">
 </head>
 <body>
-<main class="wrap">
-<h1>Design system</h1>
-<p class="lede">Warm, rounded and illustrated, taking its mood from your mobile reference. The art, layouts and arch-shaped frames are original to Waylore. The name joins the way and its lore.</p>
-
-<div class="note"><b>The app has moved on:</b> it uses forest green, a yellow accent, frosted cards and a black dock (<code>src/theme.css</code>). The colours and previews below are the earlier orange study.</div>
-
+<main>
+<nav class="top" aria-label="Documents"><a href="plan.html">Plan</a><a href="design-system.html" aria-current="page">Design system</a><a href="architecture.html">Architecture</a><a href="landing.html">Landing</a></nav>
+<header class="hero"><div><h1>One bright, playful system</h1><p>A living map, white panels, lime for the next step, and Pip for company. This page loads the app's real stylesheet, so what you see here is what ships.</p></div><img src="../public/toys/pip-wave.webp" alt=""></header>
 <h2>Principles</h2>
 <div class="grid">
-  <div class="card"><h3>One next step</h3><p>Every screen has one orange action.</p></div>
-  <div class="card"><h3>Usable while walking</h3><p>Large targets (44px or more), short text, strong contrast.</p></div>
-  <div class="card"><h3>Show the source</h3><p>Facts carry the exact sentence, the link and the date searched.</p></div>
-  <div class="card"><h3>Private is visible</h3><p>Anything only you can see has a lock and says so.</p></div>
+<div class="card lime"><h3>The map is the app</h3><p>It never goes away. Everything else is a panel over it.</p></div>
+<div class="card"><h3>One lime button</h3><p>Lime marks the next step. One per view, wherever possible.</p></div>
+<div class="card"><h3>Only real things</h3><p>Real photos with credit, real places, real points. No photo means a toy, never a stand-in picture.</p></div>
+<div class="card"><h3>Reward the going</h3><p>The loudest moment in the app is arriving somewhere.</p></div>
 </div>
+
+<h2>Logo</h2>
+<div class="demo" style="gap:36px;padding:34px">
+<span class="logo" style="font-size:64px" role="img" aria-label="Waylore">wayl<svg viewBox="8 0 48 64" aria-hidden="true"><path d="M32 17V9" stroke="#3fa526" stroke-width="3" stroke-linecap="round"/><path d="M32 11c-1-6-6-9-12-8 0 6 5 9 12 8zM32 9c1-6 6-8 12-7 0 6-5 9-12 7z" fill="#3fa526"/><path d="M32 63c-1.8 0-3-1-4.2-2.7C22.5 53 10.5 46.5 10.5 35.5a21.5 21.5 0 0143 0c0 11-12 17.5-17.3 24.8C35 62 33.8 63 32 63z" fill="#ffd43b"/><ellipse cx="24.5" cy="34" rx="3" ry="4" fill="#10130f"/><ellipse cx="39.5" cy="34" rx="3" ry="4" fill="#10130f"/><path d="M26 42c3 4.4 9 4.4 12 0" fill="none" stroke="#10130f" stroke-width="3.2" stroke-linecap="round"/></svg>re</span>
+<img src="../public/favicon.svg" width="92" height="92" alt="Browser icon"><img src="../public/icon-512.png" width="92" height="92" style="border-radius:24px" alt="Home screen icon">
+</div>
+<p style="margin-top:14px">Pip stands in for the o: a map pin with a sprout and a smile. The same shape is the mascot, the pins on the map and the app icon. Keep it on white, lime or black.</p>
+
+<h2>Pip</h2>
+<p>An original character: a map pin who came to life, with an explorer's scarf. Pip is you on the map, and the voice of the guide. Pip speaks plainly, in one or two sentences, and never blames the traveller.</p>
+<div class="shots" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"><figure style="text-align:center"><img src="../public/toys/pip.webp" alt="" style="margin:0 auto;box-shadow:none;border-radius:0;width:150px"><figcaption>Talking</figcaption></figure><figure style="text-align:center"><img src="../public/toys/pip-wave.webp" alt="" style="margin:0 auto;box-shadow:none;border-radius:0;width:150px"><figcaption>Hello</figcaption></figure><figure style="text-align:center"><img src="../public/toys/pip-search.webp" alt="" style="margin:0 auto;box-shadow:none;border-radius:0;width:150px"><figcaption>Looking things up</figcaption></figure><figure style="text-align:center"><img src="../public/toys/pip-walk.webp" alt="" style="margin:0 auto;box-shadow:none;border-radius:0;width:150px"><figcaption>You, on the map</figcaption></figure><figure style="text-align:center"><img src="../public/toys/pip-cheer.webp" alt="" style="margin:0 auto;box-shadow:none;border-radius:0;width:150px"><figcaption>You did it</figcaption></figure><figure style="text-align:center"><img src="../public/toys/pip-think.webp" alt="" style="margin:0 auto;box-shadow:none;border-radius:0;width:150px"><figcaption>A suggestion</figcaption></figure><figure style="text-align:center"><img src="../public/toys/pip-oops.webp" alt="" style="margin:0 auto;box-shadow:none;border-radius:0;width:150px"><figcaption>Something went wrong</figcaption></figure><figure style="text-align:center"><img src="../public/toys/pip-sleep.webp" alt="" style="margin:0 auto;box-shadow:none;border-radius:0;width:150px"><figcaption>Nothing here yet</figcaption></figure></div>
+<div class="demo"><div class="says" style="max-width:420px"><img class="pip" src="../public/toys/pip-oops.webp" width="92" height="92" alt=""><div class="bubble">I don't know. I couldn't find a page that says this.</div></div></div>
+
+<h2>Toys</h2>
+<p>One for each kind of quest and each reward. Pip and the toys are modelled in code (<code>art/</code>) with one light and one material, so they always match. Run <code>node art/render.mjs</code> to draw them again.</p>
+<div class="shots" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))"><figure style="text-align:center"><img src="../public/toys/sight.webp" alt="" width="110" height="110" style="margin:0 auto;box-shadow:none;border-radius:0;width:110px"><figcaption>Sights</figcaption></figure><figure style="text-align:center"><img src="../public/toys/food.webp" alt="" width="110" height="110" style="margin:0 auto;box-shadow:none;border-radius:0;width:110px"><figcaption>Food</figcaption></figure><figure style="text-align:center"><img src="../public/toys/activity.webp" alt="" width="110" height="110" style="margin:0 auto;box-shadow:none;border-radius:0;width:110px"><figcaption>Activities</figcaption></figure><figure style="text-align:center"><img src="../public/toys/event.webp" alt="" width="110" height="110" style="margin:0 auto;box-shadow:none;border-radius:0;width:110px"><figcaption>Events</figcaption></figure><figure style="text-align:center"><img src="../public/toys/coin.webp" alt="" width="110" height="110" style="margin:0 auto;box-shadow:none;border-radius:0;width:110px"><figcaption>XP</figcaption></figure><figure style="text-align:center"><img src="../public/toys/flag.webp" alt="" width="110" height="110" style="margin:0 auto;box-shadow:none;border-radius:0;width:110px"><figcaption>Quest</figcaption></figure><figure style="text-align:center"><img src="../public/toys/compass.webp" alt="" width="110" height="110" style="margin:0 auto;box-shadow:none;border-radius:0;width:110px"><figcaption>Explore</figcaption></figure><figure style="text-align:center"><img src="../public/toys/chest.webp" alt="" width="110" height="110" style="margin:0 auto;box-shadow:none;border-radius:0;width:110px"><figcaption>Main quest done</figcaption></figure><figure style="text-align:center"><img src="../public/toys/suitcase.webp" alt="" width="110" height="110" style="margin:0 auto;box-shadow:none;border-radius:0;width:110px"><figcaption>Cities</figcaption></figure></div>
 
 <h2>Colour</h2>
-<p>Values change with the theme; names do not. Use the variables, never raw values.</p>
-<div class="grid" id="swatches"></div>
-<div class="note"><b>Text on orange is dark, not white.</b> White on this orange is hard to read at small sizes. For orange text on a pale background use <code>--orange-text</code>.</div>
+<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(165px,1fr))">
+<div class="swatch"><i style="background:var(--lime)"></i><div><b>Lime</b><br><code>--lime</code><br>The next step, what is chosen</div></div><div class="swatch"><i style="background:var(--ink)"></i><div><b>Ink</b><br><code>--ink</code><br>Words, the frame, lime's partner</div></div><div class="swatch"><i style="background:var(--card)"></i><div><b>White</b><br><code>--card</code><br>Panels</div></div><div class="swatch"><i style="background:var(--well)"></i><div><b>Well</b><br><code>--well</code><br>Cards inside panels</div></div><div class="swatch"><i style="background:var(--sun)"></i><div><b>Sun</b><br><code>--sun</code><br>Pip and XP</div></div><div class="swatch"><i style="background:var(--green)"></i><div><b>Green</b><br><code>--green</code><br>Done, links</div></div>
+<div class="swatch"><i style="background:var(--sight)"></i><div><b>Violet</b><br><code>--sight</code><br>Sights</div></div><div class="swatch"><i style="background:var(--food)"></i><div><b>Orange</b><br><code>--food</code><br>Food</div></div><div class="swatch"><i style="background:var(--activity)"></i><div><b>Blue</b><br><code>--activity</code><br>Activities</div></div><div class="swatch"><i style="background:var(--event)"></i><div><b>Pink</b><br><code>--event</code><br>Events</div></div>
+</div>
+<p style="margin-top:16px">Each kind also has a soft tint for backgrounds and a deep ink for words on it, such as <span class="pill sight">Sight</span> <span class="pill food">Food</span> <span class="pill activity">Activity</span> <span class="pill event">Event</span>. Words on lime are always ink, never white. Colour never carries meaning alone: a toy, a tick or a word goes with it.</p>
 
 <h2>Type</h2>
-<p>Nunito, falling back to the system rounded or sans font.</p>
-<div class="card">
-  <div style="font-size:48px;font-weight:900;line-height:1.15">Display 48 / 900</div>
-  <div style="font-size:32px;font-weight:800">Heading 32 / 800</div>
-  <div style="font-size:24px;font-weight:800">Section 24 / 800</div>
-  <div style="font-size:20px;font-weight:800">Card title 20 / 800</div>
-  <div style="font-size:16px">Body 16 / 400. Lalbagh Glass House is two kilometres away.</div>
-  <div style="font-size:14px">Secondary 14 / 400</div>
-  <div style="font-size:12px;font-weight:700" class="muted">Caption 12 / 700, for sources and distances</div>
-</div>
+<div class="demo" style="display:block"><p style="font-size:46px;font-weight:750;letter-spacing:-.02em;line-height:1.1">Where to next?</p><p style="font-size:21px;font-weight:750;margin-top:10px">Closest to you</p><p style="margin-top:6px">Gabarito, in one family from 450 to 800. Friendly at large sizes, clear at small ones. It ships with the app.</p></div>
 
-<h2>Spacing, shape and depth</h2>
-<div class="grid">
-  <div class="card space"><h3>Spacing (4pt)</h3>
-    <div><i style="width:4px"></i>4</div><div><i style="width:8px"></i>8</div><div><i style="width:12px"></i>12</div><div><i style="width:16px"></i>16</div><div><i style="width:24px"></i>24</div><div><i style="width:32px"></i>32</div><div><i style="width:48px"></i>48</div>
-  </div>
-  <div class="card"><h3>Radius</h3><p>12 small · 20 cards · 28 sheets · pill for buttons and chips.</p><p>The <b>arch</b> (round top, square-ish base) frames every place picture.</p></div>
-  <div class="card" style="box-shadow:var(--shadow)"><h3>Depth</h3><p>Borders by default. Shadow only for things that float: the voice button, sheets and device previews.</p></div>
-</div>
+<h2>Buttons stand up</h2>
+<div class="demo"><button class="btn">Start quest <span class="xp"><img class="toy" src="../public/toys/coin.webp" width="18" height="18" alt=""> 40 XP</span></button><button class="btn dark">Plan a trip</button><button class="btn soft">Check in from here</button><button class="btn danger">Delete the trip</button><button class="btn" disabled>Waiting</button></div>
+<p style="margin-top:14px">They have an edge, and go down when pressed. Everything you can tap is at least 44 pixels tall.</p>
 
-<h2>Illustration</h2>
-<p>Flat shapes, one sun, a soft ground line, no outlines, no people. Each place type has a scene.</p>
-<div class="grid arts">
-  <div data-art="palace"></div><div data-art="fort"></div><div data-art="garden"></div>
-  <div data-art="lake"></div><div data-art="food"></div><div data-art="bazaar"></div>
+<h2>Pins</h2>
+<div class="demo" style="gap:34px;padding:40px 34px 30px">
+<span style="position:relative;width:58px;height:68px"><span class="pin sight" style="margin:0;animation:none"><span class="pin-face"><img class="toy" src="../public/toys/sight.webp" alt=""></span></span></span><span style="position:relative;width:58px;height:68px"><span class="pin food" style="margin:0;animation:none"><span class="pin-face"><img class="toy" src="../public/toys/food.webp" alt=""></span></span></span><span style="position:relative;width:58px;height:68px"><span class="pin activity" style="margin:0;animation:none"><span class="pin-face"><img class="toy" src="../public/toys/activity.webp" alt=""></span></span></span><span style="position:relative;width:58px;height:68px"><span class="pin event" style="margin:0;animation:none"><span class="pin-face"><img class="toy" src="../public/toys/event.webp" alt=""></span></span></span><span style="position:relative;width:58px;height:68px"><span class="pin food taken" style="margin:0;animation:none"><span class="pin-face"><img class="toy" src="../public/toys/food.webp" alt=""></span></span></span><span style="position:relative;width:58px;height:68px"><span class="pin sight main" style="margin:0;animation:none"><span class="pin-face"><img class="toy" src="../public/toys/sight.webp" alt=""></span><span class="pin-tag">1</span></span></span><span style="position:relative;width:58px;height:68px"><span class="pin sight done" style="margin:0;animation:none"><span class="pin-face"><img class="toy" src="../public/toys/sight.webp" alt=""></span><span class="pin-tag">✓</span></span></span>
 </div>
+<p style="margin-top:14px">In order: sight, food, activity, event, saved, main quest, done. A pin shows the place's own photo when there is one. When pins crowd together, the less known ones shrink.</p>
 
-<h2>Icons</h2>
-<p>24px grid, 1.9 stroke, round ends. An icon alone always has a label for screen readers.</p>
-<div class="demo card">
-  <span data-icon="home"></span><span data-icon="flag"></span><span data-icon="trips"></span><span data-icon="crew"></span><span data-icon="me"></span><span data-icon="mic"></span><span data-icon="search"></span><span data-icon="bell"></span><span data-icon="pin"></span><span data-icon="clock"></span><span data-icon="check"></span><span data-icon="lock"></span><span data-icon="camera"></span><span data-icon="link"></span>
-</div>
-
-<h2>Components</h2>
-<h3>Buttons</h3>
-<div class="demo card">
-  <button class="btn">Primary</button><button class="btn dark">Dark</button><button class="btn soft">Soft</button><button class="btn ghost">Outline</button><button class="btn" disabled>Disabled</button><button class="btn" disabled>Saving…</button><button class="btn sm">Small</button>
-</div>
-<p class="small muted">Hover brightens. Focus shows a 3px orange ring. A busy button is disabled and says what it is doing.</p>
-
-<h3>Chips and tags</h3>
-<div class="demo card">
-  <span class="chip on">Selected</span><span class="chip">Not selected</span>
-  <span class="tag main">Main quest</span><span class="tag side">Side quest</span><span class="tag done">Verified here</span><span class="tag locked">Marked visited</span><span class="tag locked">Opens 5 PM</span><span class="tag err">Failed</span>
-</div>
-
-<h3>Quest card states</h3>
-<div class="grid">
-  <div class="quest"><div style="width:68px;flex:none" data-art="garden"></div><div><small>300 m</small><b>Available</b><span class="tag main">Main quest</span></div></div>
-  <div class="quest on"><div style="width:68px;flex:none" data-art="palace"></div><div><small>You are here</small><b>Current</b><span class="tag main">Check in</span></div></div>
-  <div class="quest"><div style="width:68px;flex:none" data-art="fort"></div><div><small>Location matched</small><b>Done</b><span class="tag done">Verified here · +100</span></div></div>
-  <div class="quest" style="opacity:.7"><div style="width:68px;flex:none" data-art="lake"></div><div><small>Time window</small><b>Locked</b><span class="tag locked">Opens 5 PM</span></div></div>
-</div>
-
-<h3>Voice button</h3>
-<div class="demo card">
-  <button class="mic" aria-label="Ask the guide"><span data-icon="mic"></span></button><span>Idle: tap to talk</span>
-  <button class="mic listening" aria-label="Listening"><span data-icon="mic"></span></button><span>Listening: tap to stop</span>
-  <span class="chip">Thinking…</span><span class="chip on">Speaking</span><span class="tag err">No microphone: type instead</span>
-</div>
-
-<h3>Suggestions while planning</h3>
-<div class="grid">
-  <div class="quest"><div style="width:68px;flex:none" data-art="food"></div><div class="grow"><small>Food</small><b>Not added</b><div class="row"><button class="btn sm">Add</button><span class="heart"><span data-icon="heart"></span>0</span></div></div></div>
-  <div class="quest"><div style="width:68px;flex:none" data-art="palace"></div><div class="grow"><small>Sight</small><b>Added</b><div class="row"><button class="btn sm soft">Added</button><span class="heart"><span data-icon="heart"></span>2</span></div></div></div>
-  <div class="skeleton"><span></span>Searching the web… results appear as they arrive.</div>
-  <div class="card"><b>Search is full for today</b><p class="small">Places and saved answers still work. New web searches resume tomorrow.</p></div>
-  <div class="card"><b>Places only</b><p class="small">Web research is off for this city. You can still add places and plan.</p></div>
-</div>
-
-<h3>Quoted source, unknown, empty and error</h3>
-<div class="grid">
-  <div class="card"><b>Answer with quote</b><p class="small">The guide's short answer.</p><div class="quote">“The exact sentence from the page.”<div class="source"><span data-icon="link"></span>Source site · searched date</div><span class="small report">Report wrong</span></div></div>
-  <div class="card"><b>Unknown</b><p>I couldn't find a page that says this. Check at the gate or on the official site.</p></div>
-  <div class="card"><b>Empty</b><p>No trips yet.</p><button class="btn sm">Start a trip</button></div>
-  <div class="card"><b>Error</b><p>That recording did not upload. It is still on your phone.</p><button class="btn sm dark">Try again</button></div>
-</div>
-
-<h2>Layout by device</h2>
+<h2>Panels</h2>
 <div class="scroll"><table>
-<tr><th>Width</th><th>Navigation</th><th>Content</th></tr>
-<tr><td><b>Phone</b>, under 600px</td><td>Bottom tabs; floating voice button on Quests</td><td>One column; map above list</td></tr>
-<tr><td><b>Tablet</b>, 600 to 999px</td><td>Icon rail on the left</td><td>List and detail side by side</td></tr>
-<tr><td><b>Desktop</b>, 1000px and up</td><td>Labelled sidebar</td><td>Wide quest list and large map</td></tr>
+<tr><th>Screen</th><th>Layout</th></tr>
+<tr><td><b>Phone</b></td><td>A sheet with three heights, pulled by hand: low (the map leads), half, and full. The dock floats at the bottom.</td></tr>
+<tr><td><b>Tablet</b>, below 900 px</td><td>The same sheet, with more cards in view</td></tr>
+<tr><td><b>Desktop</b>, 900 px and up</td><td>The panel stands at the left, the dock beside it, the map fills the rest</td></tr>
 </table></div>
-<p>The previews below are the same markup at three widths. The layout follows the width of its container, not the device name. The app installs to a phone's home screen as a web app.</p>
-<h3>Desktop</h3><div class="canvas"><div class="frame" data-screen="quests" data-device="desktop"></div></div>
-<h3>Tablet</h3><div class="canvas"><div class="frame" data-screen="quests" data-device="tablet"></div></div>
-<h3>Phone</h3>
-<div class="canvas"><div class="phones">
-  <div style="width:290px;max-width:100%"><div class="frame" data-screen="home" data-max="290"></div></div>
-  <div style="width:290px;max-width:100%"><div class="frame" data-screen="quests" data-max="290"></div></div>
-  <div style="width:290px;max-width:100%"><div class="frame" data-screen="place" data-max="290"></div></div>
-  <div style="width:290px;max-width:100%"><div class="frame" data-screen="speak" data-max="290"></div></div>
-  <div style="width:290px;max-width:100%"><div class="frame" data-screen="vote" data-max="290"></div></div>
-</div></div>
-<p class="small muted">Screens show an example search for Bengaluru with made-up details. The app works for any city and ships with no built-in places.</p>
+<figure class="wide"><img src="images/desktop-plans.jpg" alt="A trip plan beside the map on a desktop" loading="lazy"></figure>
+<div class="shots"><figure><img src="images/phone-place.jpg" alt="" loading="lazy"><figcaption>Low or half: name, next step, photo, proof</figcaption></figure><figure><img src="images/phone-plans.jpg" alt="" loading="lazy"><figcaption>A plan is drawn as you look at it</figcaption></figure><figure><img src="images/phone-wishes.jpg" alt="" loading="lazy"><figcaption>Say it or tap it</figcaption></figure><figure><img src="images/phone-answer.jpg" alt="" loading="lazy"><figcaption>An answer and its sentence</figcaption></figure></div>
 
-<h2>Words and accessibility</h2>
+<h2>Movement</h2>
 <ul>
-  <li>Say what happens: "Check in", "Vote for this", "Delete my photo".</li>
-  <li>Never guess. "I don't know" is an acceptable answer.</li>
-  <li>Colour is never the only signal: tags carry words.</li>
-  <li>Everything voice can do, typing can do too.</li>
-  <li>The map has a list that shows the same stops.</li>
-  <li>Motion stops when the device asks for reduced motion.</li>
+<li>The camera follows one rule for where it should be. It flies between the globe and a city, glides between places, and leaves the map alone once you take hold of it.</li>
+<li>Pins land one after another. Buttons sink. Pip breathes, and looks around while working.</li>
+<li>Confetti, rays and counting numbers belong to rewards only.</li>
+<li>With reduced motion switched on, all of it stops.</li>
+</ul>
+
+<h2>Words</h2>
+<ul>
+<li>Short, plain and specific: "Turn right onto Palace Road", "100 XP if you check in within 150 metres".</li>
+<li>Say what a price is: "About ₹750 a day each, an AI estimate".</li>
+<li>When something fails, say what happened and what to do next.</li>
+</ul>
+
+<h2>Accessibility</h2>
+<ul>
+<li>Every pin is a labelled button, and every place on the map is also in the list.</li>
+<li>The panel opens by button as well as by dragging. Focus is always visible.</li>
+<li>The browser walkthrough runs an axe audit on 36 screens and must find nothing.</li>
 </ul>
 </main>
-<script>
-addEventListener("DOMContentLoaded", () => {
-  const names = [["--orange","Primary action"],["--orange-text","Orange as text"],["--chip","Selected chip"],["--ink","Text"],["--muted","Secondary text"],["--bg","Page"],["--surface","Card"],["--surface-2","Inputs, soft"],["--mint","Place cards"],["--canvas","Showcase"],["--green","Done"],["--red","Error"]];
-  const box = document.getElementById("swatches");
-  const draw = () => {
-    const css = getComputedStyle(document.documentElement);
-    box.innerHTML = names.map(([n, use]) => `<div class="sw"><i style="background:var(${n})"></i><div><b>${n}</b><br>${css.getPropertyValue(n).trim()}<br><span class="muted">${use}</span></div></div>`).join("");
-  };
-  draw();
-  new MutationObserver(draw).observe(document.documentElement, { attributeFilter: ["data-theme"] });
-});
-</script>
 </body>
 </html>

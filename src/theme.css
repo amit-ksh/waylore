@@ -77,7 +77,8 @@ img { display: block; max-width: 100%; }
 
 /* --- the map, always there --- */
 .world { position: fixed; inset: 0; background: radial-gradient(circle at 50% 36%, #fbffe8 0, #e9fb9c 34%, #d7f64a 78%); }
-.world .world-map { position: absolute; inset: 0; width: 100%; height: 100%; font: inherit; }
+.world .world-map { position: absolute; inset: 0; width: 100%; height: 100%; font: inherit; opacity: 0; transition: opacity 0.5s; }
+.world .world-map[data-drawn] { opacity: 1; }
 .world-map .maplibregl-canvas { outline-offset: -4px; }
 .world-off { position: absolute; inset: 30% 24px auto; text-align: center; font-weight: 600; }
 .map-credit { position: fixed; z-index: 1; padding: 1px 8px; border-radius: 99px; background: rgb(255 255 255 / 0.78); color: var(--ink-2); font-size: 10.5px; }

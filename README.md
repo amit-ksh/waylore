@@ -1,8 +1,14 @@
 # Waylore
 
-**Plan the trip together. Then play it.**
+**The map that plays like a game.**
 
-Type a city and Waylore looks for things to do. Plan with friends, speaking your wishes and keeping your budget private. The plan becomes a **main quest**, popular places nearby become **side quests**, and the guide shows the sentence it found or says it does not know.
+Name any city and Waylore fills the map with side quests: what to see, taste and try. Start one, follow a real route with Pip, check in when you arrive, and level up. When you want a plan, friends join by link, speak their wishes, keep their budgets private and vote.
+
+| The globe | Side quests | On the way | Quest done |
+|---|---|---|---|
+| ![The globe](docs/images/phone-globe.jpg) | ![Side quests](docs/images/phone-city.jpg) | ![The route](docs/images/phone-way.jpg) | ![The reward](docs/images/phone-reward.jpg) |
+
+![Planning on a desktop](docs/images/desktop-plans.jpg)
 
 ## Run it
 
@@ -16,7 +22,7 @@ npm run dev
 Add the keys to the Convex deployment (never to the repo):
 
 ```bash
-npx convex env set GEOAPIFY_API_KEY  ...   # places (required)
+npx convex env set GEOAPIFY_API_KEY  ...   # places and routes (required)
 npx convex env set FIRECRAWL_API_KEY ...   # web search
 npx convex env set FIREWORKS_API_KEY ...   # ideas, answers, cost estimates
 npx convex env set ASSEMBLYAI_API_KEY ...  # voice
@@ -47,23 +53,24 @@ npx convex run check:services
 
 | Partner | What it does here | Code |
 |---|---|---|
-| Convex | Data, live updates, search queue, cache, daily limits, photos | `convex/` |
+| Convex | Data, live updates, search queue, cache, daily limits, check-in photos | `convex/` |
 | Firecrawl | Web search and page text for ideas, events and answers | `convex/lib/services.ts` |
 | AssemblyAI | Spoken wishes and questions | `convex/voice.ts` |
 | WorkOS | Sign-in with AuthKit | `convex/auth.config.ts`, `src/session.tsx` |
-| Sentry | Browser errors and failed background jobs | `src/main.tsx`, `convex/lib/report.ts` |
+| Sentry | Browser errors and failed background jobs | `src/errors.tsx`, `convex/lib/report.ts` |
 
-Also used: Fireworks (language model), Geoapify (places), TanStack Query, Motion.
+Also used: Fireworks (language model), Geoapify (places and routes), MapLibre with OpenFreeMap tiles, Wikipedia (photos), TanStack Query, Motion.
 
 ## How it behaves
 
 - **Two cities get web research** (`MAX_SEARCH_CITIES` in `convex/lib/rules.ts`). Other cities show places only.
 - **Nothing is fetched twice** while a stored response is fresh: places for 30 days, searches for 7.
-- **Answers need a quote.** The sentence must be on the page, and every number in the answer must be in the sentence. This does not prove the answer follows from the sentence, so both are shown.
+- **Answers need a quote.** The sentence must be on the page. If the answer has a number or name the sentence lacks, only the sentence is shown. This does not prove the answer follows from the sentence, so both are shown.
+- **Side quests need no plan.** The first one starts a free-roaming adventure, which becomes a trip once it has dates.
+- **Location** stays in the browser, except for a route or a check-in. It is never stored.
 - **Budgets are private.** No query returns another member's limit. Plan prices are AI estimates and can hint at the lowest limit.
 - **Plans are built by code** from stored places; the model never adds a stop.
-- **Check-ins** within 150 m are "verified here" (100 points, 40 for a side quest); otherwise "visited" (30 and 10). Location can be faked.
-- **The map is a sketch** drawn from coordinates, with links to OpenStreetMap.
+- **Check-ins** within 150 m count as being there (100 XP, 40 for a side quest); further away they count as visited (30 and 10). Location can be faked.
 
 ## Deploy
 
@@ -72,30 +79,25 @@ npx convex login
 npx convex deploy --cmd "npm run build"
 ```
 
-Then host `dist/`. `vercel.json` sends every path to the app. Set the keys on the production deployment too, and leave `SERVICES_STUB_URL` unset.
+Then host `dist/`. `vercel.json` sends every path to the app. Set the keys on the production deployment too, and leave `SERVICES_STUB_URL` and `ALLOW_GUESTS` unset.
 
 ## Test
 
 ```bash
 npm run typecheck
 npm test            # rules and planner
+npm run test:e2e    # a real local backend, with stand-ins for the outside services
+npm run test:ui     # two people in Microsoft Edge, with an accessibility audit
 ```
 
-End-to-end tests use a real local backend and a stub in place of the outside services, so they spend no credits. **They erase local data.**
+The last two start what they need, spend no credits and put settings back afterwards. **They erase local data.** Stop any `vite` server for this project first. The browser cannot sign in to WorkOS in a test, so it uses guest identities, which the server accepts only while `ALLOW_GUESTS=1`.
 
-```bash
-npx convex dev                                   # terminal 1
-npx convex env set SERVICES_STUB_URL http://127.0.0.1:4599
-npx convex env set GEOAPIFY_API_KEY stub         # and the same for FIRECRAWL, FIREWORKS, ASSEMBLYAI
-npm run test:e2e                                 # terminal 2
-```
+## Art
 
-For the two-person browser walkthrough (needs Microsoft Edge), also run `node tests/e2e/stub.mjs` and `VITE_GUEST_ONLY=1 npx vite --port 5173`, then `node tests/ui/walk.mjs`. Tests cannot sign in to WorkOS, so they use guest identities; the server allows those only while `SERVICES_STUB_URL` is set.
-
-Afterwards remove the stub settings with `npx convex env remove SERVICES_STUB_URL` and set your real keys.
+Pip and the toys are modelled in code. `node art/render.mjs` draws them into `public/toys`, and `node art/icon.mjs` draws the app icon.
 
 ## Docs
 
-Product plan, design system, architecture and landing notes are in [`docs/`](docs/).
+The plan, design system, architecture and landing notes are in [`docs/`](docs/). Open them in a browser after `npm install`.
 
-Place data © OpenStreetMap contributors. Places powered by Geoapify.
+Map: OpenFreeMap © OpenMapTiles, data © OpenStreetMap contributors. Places and routes powered by Geoapify. Photos from Wikimedia Commons, each linked to its credit. Typeface: Gabarito.

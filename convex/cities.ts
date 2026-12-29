@@ -3,7 +3,7 @@ import { internal } from "./_generated/api";
 import { internalMutation, mutation, query } from "./_generated/server";
 import { photo, stop } from "./schema";
 import { metres } from "./lib/geo";
-import { MAX_SEARCH_CITIES, STALE_JOB, TTL, normalize, sameName } from "./lib/rules";
+import { MAX_SEARCH_CITIES, STALE_JOB, TTL, normalize, sameName, sameSpelling } from "./lib/rules";
 import { limits, searchPool } from "./lib/queue";
 
 export const get = query({
@@ -62,7 +62,7 @@ export const savePlaces = internalMutation({
       const alike = stored.filter((x) => (x.kind === "event") === (p.kind === "event"));
       const old =
         alike.find((x) => x.externalId === p.externalId) ??
-        alike.find((x) => normalize(x.name) === normalize(p.name)) ??
+        alike.find((x) => sameSpelling(x.name, p.name)) ??
         // "Lalbagh" and "Lalbagh Botanical Gardens" on the same spot are one place.
         alike.find((x) => x.kind !== "food" && p.kind !== "food" && metres(x, p) < 300 && sameName(x.name, p.name, cityKey));
       if (old) {

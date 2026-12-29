@@ -42,6 +42,9 @@ export function mentions(text: string, name: string, city = ""): boolean {
   return (special.length ? special : own.length ? own : [words(name)]).some((w) => hay.includes(` ${w} `));
 }
 
+/** "K. R. Market" and "KR Market" are spelt differently but written the same once dots and spaces go. */
+export const sameSpelling = (a: string, b: string) => words(a).replaceAll(" ", "") === words(b).replaceAll(" ", "");
+
 /** Two names for one place: every telling word of the shorter is in the longer. */
 export const sameName = (a: string, b: string, city = "") => nameScore(a, b, city) === 1 || nameScore(b, a, city) === 1;
 

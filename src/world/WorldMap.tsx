@@ -345,7 +345,7 @@ export default function WorldMap() {
 
   return (
     <section aria-label="Quest map" className={`world ${scene.place ? "" : "space"}`}>
-      <div ref={box} className="world-map" />
+      <div ref={box} className="world-map" data-drawn={ready || undefined} />
       {failed && <p className="world-off">The map cannot be shown on this device. Everything on it is also in the list.</p>}
       <footer className="map-credit" style={{ bottom: inset.bottom + 5, ...(scene.place ? { left: inset.left + 10 } : { right: 10 }) }}>
         <a href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap © OpenMapTiles, data © OpenStreetMap</a>

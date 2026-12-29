@@ -104,7 +104,7 @@ export const mapStyle: StyleSpecification = {
     label("station", "poi", cls("railway"), 11.5, { minzoom: 14, color: c.soft, bold: true }),
     label("suburb", "place", cls("suburb", "neighbourhood", "quarter"), grow(11, 10, 15, 14), { minzoom: 11, maxzoom: 16, color: c.soft, caps: true, bold: true }),
     label("town-name", "place", cls("town", "village"), 12, { minzoom: 8, maxzoom: 14 }),
-    label("city-name", "place", cls("city"), grow(4, 11, 11, 20), { minzoom: 4, maxzoom: 13, bold: true }),
+    label("city-name", "place", cls("city"), grow(4, 11, 11, 20), { minzoom: 4, maxzoom: 11.5, bold: true }),
     label("country", "place", cls("country"), grow(1, 9, 5, 15), { minzoom: 1.6, maxzoom: 7, bold: true, color: c.soft }),
   ],
 };

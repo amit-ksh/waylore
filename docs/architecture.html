@@ -3,168 +3,117 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Waylore: architecture</title>
-<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/waylore.css"><script src="assets/waylore.js"></script>
-<style>
-.sys{display:grid;gap:var(--s3)}
-.tier{border:2px dashed var(--line);border-radius:var(--r-md);padding:var(--s4)}
-.tier>b{display:block;margin-bottom:var(--s3)}
-.nodes{display:flex;flex-wrap:wrap;gap:var(--s3)}
-.node{flex:1;min-width:170px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-sm);padding:var(--s3);font-size:14px}
-.node strong{display:block;font-size:15px}
-.arrow{text-align:center;color:var(--orange-text);font-weight:800;font-size:13px}
-pre{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-sm);padding:var(--s4);overflow-x:auto;font-size:13px;line-height:1.55}
-</style>
+<link rel="icon" href="../public/favicon.svg">
+<link rel="stylesheet" href="../src/theme.css"><link rel="stylesheet" href="docs.css">
 </head>
 <body>
-<main class="wrap">
-<h1>Architecture</h1>
-<p class="lede">One responsive web app. Convex holds the data, queues every web search and updates screens live, so keys never reach the browser. This describes the app as built and run against the real services.</p>
-
-<h2>System</h2>
-<div class="sys">
-  <div class="tier"><b>Device: phone, tablet, desktop</b><div class="nodes">
-    <div class="node"><strong>React + Vite web app</strong>Installable; reflows by width</div>
-    <div class="node"><strong>Sketch map</strong>Drawn from coordinates; links to OpenStreetMap</div>
-    <div class="node"><strong>Mic, camera, location</strong>Asked for only when used</div>
-    <div class="node"><strong>Sentry browser SDK</strong>Errors and traces</div>
-  </div></div>
-  <div class="arrow">↕ live queries, mutations · exploring needs no sign-in; saving uses WorkOS AuthKit</div>
-  <div class="tier"><b>Convex</b><div class="nodes">
-    <div class="node"><strong>Queries and mutations</strong>Cities, trips, votes, quests, check-ins</div>
-    <div class="node"><strong>Workpool</strong>Background search queue with a parallel limit</div>
-    <div class="node"><strong>Rate limiter and crons</strong>Per-user limits, daily cap, expiry</div>
-    <div class="node"><strong>File storage</strong>Check-in photos, temporary audio</div>
-  </div></div>
-  <div class="arrow">↕ called only from actions</div>
-  <div class="tier"><b>Outside services</b><div class="nodes">
-    <div class="node"><strong>Geoapify</strong>Finds the city and places near it</div>
-    <div class="node"><strong>Firecrawl</strong>Searches the web and reads pages</div>
-    <div class="node"><strong>AssemblyAI</strong>Speech to text; spoken replies if time allows</div>
-    <div class="node"><strong>Fireworks</strong>Extracts ideas and answers; estimates costs</div>
-  </div></div>
-</div>
-
-<h2>Flow: someone types a city</h2>
-<div class="card scroll"><div data-seq='{"who":["Visitor","Convex","Geoapify","Firecrawl"],"steps":[[0,1,"city and dates"],[1,1,"already stored and fresh? return it"],[1,1,"2 cities already researched? places only"],[1,1,"else create one job for this city"],[1,2,"places near the city"],[2,1,"places"],[1,0,"show places at once"],[1,3,"search: things to do, food, events"],[3,1,"pages"],[1,1,"extract ideas, check each quote"],[1,0,"suggestions appear live"]]}'></div></div>
-
-<h2>Flow: ask the guide</h2>
-<div class="card scroll"><div data-seq='{"who":["Member","Convex","Firecrawl","Model"],"steps":[[0,1,"spoken or typed question"],[1,1,"fresh stored answer? return it"],[1,2,"search the web"],[2,1,"page text"],[1,3,"question plus page text"],[3,1,"answer, exact quote, page"],[1,1,"quote and numbers on that page?"],[1,0,"answer and quote, or I don’t know"]]}'></div></div>
-
-<h2>The quote check</h2>
-<ol>
-  <li>The model returns an answer, one sentence copied from a page and that page's address.</li>
-  <li>Code confirms the address is one Firecrawl returned.</li>
-  <li>Code confirms the sentence appears on the page, ignoring extra spaces and line breaks.</li>
-  <li>Code confirms every number in the answer (time, price, year) is also in the sentence.</li>
-  <li>Any failure shows "I don't know".</li>
-</ol>
-<p class="small muted">This stops invented quotes and most invented figures. It does not prove the answer follows from the sentence, which is why the user sees both. A number written differently, such as 5 PM and 17:00, may be rejected; that fails on the safe side.</p>
-
-<h2>Caching</h2>
-<p>Every call to an outside service checks Convex first. A call is made only when nothing stored is still fresh.</p>
-<div class="scroll"><table>
-<tr><th>Stored response</th><th>Looked up by</th><th>Kept for</th></tr>
-<tr><td>City location (Geoapify)</td><td>city name, lower case and trimmed</td><td>30 days</td></tr>
-<tr><td>Places near a city (Geoapify)</td><td>city and category</td><td>30 days</td></tr>
-<tr><td>Web search results and pages (Firecrawl)</td><td>query or page address</td><td>7 days</td></tr>
-<tr><td>Guide answers with quotes</td><td>city, place and normalised question</td><td>7 days for hours, prices, events; 30 days otherwise</td></tr>
-<tr><td>Cost estimates</td><td>city and list of places</td><td>30 days</td></tr>
-<tr><td>"Nothing found"</td><td>same key as the question</td><td>1 day, so it is not searched over and over</td></tr>
-</table></div>
-<ul>
-  <li>Two requests for the same thing at once share one job.</li>
-  <li>Nothing refreshes on a timer; an expired entry is fetched again only when asked for.</li>
-  <li>"Report wrong" hides an answer and allows one new search.</li>
-  <li>A differently worded question is a cache miss. Matching by meaning can come later.</li>
-  <li>Each answer shows the date it was searched.</li>
-</ul>
-
-<h2>Scalability</h2>
+<main>
+<nav class="top" aria-label="Documents"><a href="plan.html">Plan</a><a href="design-system.html">Design system</a><a href="architecture.html" aria-current="page">Architecture</a><a href="landing.html">Landing</a></nav>
+<header class="hero"><div><h1>How it works</h1><p>One web app over one map. Convex holds the data, calls every outside service, and pushes changes to everyone on a trip.</p></div><img src="../public/toys/pip-search.webp" alt=""></header>
+<h2>The parts</h2>
 <div class="grid">
-  <div class="card"><h3>Shared cache</h3><p>Results belong to a city, not a user. The second visitor pays nothing.</p></div>
-  <div class="card"><h3>One job per city</h3><p>A mutation checks for a running job and creates one in the same transaction, so two visitors cannot start two.</p></div>
-  <div class="card"><h3>Queue</h3><p>The workpool runs 2 searches at once on the free plan. Raise the number with the plan. Failures retry with a delay.</p></div>
-  <div class="card"><h3>Progressive results</h3><p>Places show first, web ideas fill in. No one waits on a spinner for everything.</p></div>
-  <div class="card"><h3>Budget</h3><p>Limits per device and user, plus a daily credit cap. When reached, stored results still work.</p></div>
-  <div class="card"><h3>Lean reads</h3><p>Every query uses an index and pages its results. Full page text is deleted after checking; only quotes and links stay.</p></div>
+<div class="card"><h3>In the browser</h3><p>React and Vite. One MapLibre map stays open behind every screen; screens tell it what to show. TanStack Query manages requests, Motion the movement.</p></div>
+<div class="card"><h3>Convex</h3><p>Data, live updates, photos, a search queue, a shared cache and daily limits. No key ever reaches the browser.</p></div>
+<div class="card"><h3>Outside services</h3><p>Geoapify for places and routes, Firecrawl for the web, Fireworks for language, AssemblyAI for speech, Wikipedia for photos, WorkOS for sign-in, Sentry for errors.</p></div>
+<div class="card"><h3>Map tiles</h3><p>OpenFreeMap, straight to the browser and without a key, drawn in our own style (<code>src/world/style.ts</code>).</p></div>
 </div>
-<div class="note"><b>Cap: web search for 2 cities.</b> A mutation counts researched cities against <code>MAX_SEARCH_CITIES = 2</code> before creating a job. Other cities get Geoapify places only, and the guide says web research is off there. Raising the number is the only change needed to open more.</div>
-<p><b>Credit estimate:</b> about 20 per city and 5 per new question, so two cities and well over 100 questions fit in <a href="https://www.firecrawl.dev/pricing.md">1,000 free credits</a>. Refreshing old hours and events also spends them. These are estimates to measure on the first run.</p>
 
-<h2>Data model</h2>
+<h2>Someone names a city</h2>
+<ol class="flow">
+<li>Convex checks whether the city is stored and fresh. If so, nothing is fetched.</li>
+<li>Otherwise one job is created, in the same transaction as the check, so two visitors cannot start two.</li>
+<li>Geoapify finds the city. Its position is saved first, so the camera can fly there.</li>
+<li>Places near it arrive and become pins, then photos from Wikipedia.</li>
+<li>For the first two cities, Firecrawl searches the web. The model picks out places, each with a sentence copied from the page.</li>
+<li>Code checks every sentence and drops what is not on its page. How many pages mention a place decides its rank.</li>
+</ol>
+
+<h2>Someone starts a quest</h2>
+<ol class="flow">
+<li>The place joins their newest trip in that city, or starts a free-roaming adventure.</li>
+<li>The browser asks for location, then Convex asks Geoapify for a route from there. That position is used once, and neither stored nor logged.</li>
+<li>The browser follows along the route by itself. It asks for a new one only after straying more than 80 metres.</li>
+<li>At check-in the position goes to Convex, which measures the distance and decides the XP. The browser cannot name its own reward.</li>
+<li>Everyone on the trip sees it at once.</li>
+</ol>
+
+<h2>Someone asks Pip</h2>
+<ol class="flow">
+<li>A stored answer that is still fresh is shown straight away.</li>
+<li>Otherwise Firecrawl finds pages and the model returns an answer, one sentence copied from a page, and that page's address.</li>
+<li>The address must be one that was searched, and the sentence must be on that page.</li>
+<li>Every number and every name in the answer must be in the sentence, the question or the city's name. If not, only the sentence is shown.</li>
+<li>If the sentence is missing or about something else, Pip says it does not know.</li>
+</ol>
+<p style="margin-top:14px">This stops invented quotes, figures and names. It cannot prove that an answer follows from its sentence, so both are always shown.</p>
+
+<h2>What is kept, and for how long</h2>
 <div class="scroll"><table>
-<tr><th>Table</th><th>Main fields</th><th>Index</th></tr>
-<tr><td><code>cities</code></td><td>key, name, lat, lng, status, fetchedAt</td><td>by_key</td></tr>
-<tr><td><code>jobs</code></td><td>key (city or question), status, attempts, startedAt</td><td>by_key</td></tr>
-<tr><td><code>places</code></td><td>cityId, kind (sight, food, activity, event), name, lat, lng, startsAt, endsAt, mentions, fetchedAt</td><td>by_city_kind</td></tr>
-<tr><td><code>facts</code></td><td>placeId or cityId, questionKey, answer, quote, url, searchedAt, expiresAt, reported</td><td>by_city_question, by_place</td></tr>
-<tr><td><code>users</code></td><td>workosId, name, avatarUrl</td><td>by_workosId</td></tr>
-<tr><td><code>trips</code></td><td>name, cityId, startDate, endDate, inviteCode, status</td><td>by_inviteCode</td></tr>
-<tr><td><code>members</code></td><td>tripId, userId, role, points</td><td>by_trip, by_user</td></tr>
-<tr><td><code>hearts</code></td><td>tripId, userId, placeId</td><td>by_trip_place</td></tr>
-<tr><td><code>preferences</code></td><td>tripId, userId, interests, pace, foodNeeds, <b>dailyLimit (private)</b></td><td>by_trip_user</td></tr>
-<tr><td><code>plans</code>, <code>votes</code></td><td>plan stops and reasons; one vote per member</td><td>by_trip</td></tr>
-<tr><td><code>quests</code></td><td>tripId, placeId, type (main, side), day, order</td><td>by_trip</td></tr>
-<tr><td><code>checkins</code></td><td>questId, userId, method (verified, visited), photoId, createdAt</td><td>by_quest_user</td></tr>
+<tr><th>Stored</th><th>For</th></tr>
+<tr><td>City position, places, routes between stops, cost estimates</td><td>30 days</td></tr>
+<tr><td>Web searches, ideas and events</td><td>7 days</td></tr>
+<tr><td>Answers</td><td>7 days for hours, prices and events; 30 days otherwise</td></tr>
+<tr><td>"I don't know"</td><td>1 day</td></tr>
+<tr><td>Routes from where someone stands</td><td>Never</td></tr>
 </table></div>
 
-<h2>Check in</h2>
-<div class="card scroll"><div data-seq='{"who":["Member","Convex","Crew"],"steps":[[0,1,"check in, with location if shared"],[1,1,"within 150 m: verified"],[1,1,"otherwise: visited, fewer points"],[1,1,"one per person per quest"],[1,0,"points and place story"],[1,2,"live update"]]}'></div></div>
-
-<h2>Keeping budgets private</h2>
+<h2>Scaling</h2>
 <ul>
-  <li>No query returns another member's <code>preferences</code> row. The browser receives plans, never limits.</li>
-  <li>Preferences lock once plans exist, so nobody can probe by editing and re-planning.</li>
-  <li>Limits and transcripts are kept out of logs and Sentry events.</li>
-  <li><b>What still leaks:</b> plan prices hint at the lowest limit, and in a group of two that points to a person. The app says so before you enter it.</li>
-  <li>Web price estimates are rough, so "fits your limit" is shown as an estimate.</li>
+<li>Results belong to a city, not a person, so the second visitor costs nothing.</li>
+<li>A queue runs two web searches at a time, which is what Firecrawl's free plan allows. Raise it in <code>convex/lib/queue.ts</code>.</li>
+<li>Daily limits: 20 new cities, 60 new questions, 60 plans, 600 routes, 100 recordings. Past them, stored results still work.</li>
+<li><code>MAX_SEARCH_CITIES = 2</code> is the only thing keeping web research to two cities.</li>
 </ul>
 
-<h2>Security and privacy</h2>
+<h2>Data</h2>
 <div class="scroll"><table>
-<tr><th>Area</th><th>Rule</th></tr>
-<tr><td>Trips</td><td>Members only. Invite codes are long, random and can be reset</td></tr>
-<tr><td>Web pages</td><td>Treated as data. The model is told to ignore instructions in them and has no tool that changes anything</td></tr>
-<tr><td>Searches</td><td>Contain the city and question, never names or budgets</td></tr>
-<tr><td>Voice</td><td>Deleted from Convex and AssemblyAI after transcription</td></tr>
-<tr><td>Location</td><td>Sent only at check-in or with a "near me" question; not tracked</td></tr>
-<tr><td>Photos</td><td>Visible to your crew; you can delete your own</td></tr>
+<tr><th>Table</th><th>Holds</th></tr>
+<tr><td><code>cities</code>, <code>places</code></td><td>Shared by everyone: position, photo, quote and source, how widely mentioned</td></tr>
+<tr><td><code>answers</code></td><td>Questions with their quote, or that none was found</td></tr>
+<tr><td><code>users</code>, <code>trips</code>, <code>members</code></td><td>Who is on which trip, and their XP. A trip is free roaming until it has dates</td></tr>
+<tr><td><code>preferences</code></td><td>Wishes and the <b>private</b> daily budget</td></tr>
+<tr><td><code>plans</code>, <code>votes</code>, <code>hearts</code></td><td>Three plans, one vote each</td></tr>
+<tr><td><code>quests</code>, <code>checkins</code></td><td>Stops, with their own copy of the place; who came, how close, and their photo</td></tr>
 </table></div>
+<p>Plans are built by code (<code>convex/lib/planner.ts</code>). The model only estimates prices; it cannot add a stop.</p>
 
-<h2>Partners and their jobs</h2>
-<div class="scroll"><table>
-<tr><th>Partner</th><th>Job</th><th>Week 3</th></tr>
-<tr><td>Convex</td><td>Database, functions, queue, storage, live updates</td><td><span class="tag done">Required</span></td></tr>
-<tr><td>WorkOS</td><td>Sign-in with AuthKit</td><td><span class="tag done">Required</span></td></tr>
-<tr><td>AssemblyAI</td><td>Preferences and questions by voice</td><td><span class="tag done">Required</span></td></tr>
-<tr><td>Sentry</td><td>Errors and traces of search and model calls</td><td><span class="tag done">Required</span></td></tr>
-<tr><td>Firecrawl</td><td>Web search and page reading</td><td><span class="tag main">Core</span></td></tr>
-<tr><td>Supermemory, Photon</td><td>Trip memory; text messages</td><td><span class="tag locked">Later</span></td></tr>
-</table></div>
-<p>Geoapify is not an event partner; it supplies places. Show its and OpenStreetMap's credit on maps, and check the current terms.</p>
-
-<h2>Keys needed</h2>
-<p>Set on the Convex deployment, never in the repo: Firecrawl, Geoapify, AssemblyAI, the model provider and Sentry, plus WorkOS client settings. People using the app need none.</p>
-
-<h2>Planning</h2>
-<p>Plans are built by code (<code>convex/lib/planner.ts</code>), not by the model: hearted and matching places first, ordered by nearest neighbour, never above the lowest limit on estimated costs. Events are left for people to add by hand.</p>
-
-<h2>Code layout</h2>
-<pre>waylore/
-  convex/     schema, cities, pipeline, external, guide, trips, planning, checkins, voice, lib/
-  src/        Landing, Explore, Trips, Trip, Join, Guide, trip/ (Crew, Wishes, Plans, Quests, Summary)
-  tests/      unit, e2e (with a service stub), ui walkthrough
-  docs/       these documents
-  hackathon.md</pre>
-
-<h2>Testing</h2>
+<h2>Privacy and safety</h2>
 <ul>
-  <li>Unit tests: quote check, budget never returned, one job per city, limits, check-in radius.</li>
-  <li>Two browser windows: hearts, votes and check-ins update live.</li>
-  <li>Widths 375, 768 and 1280 before submitting.</li>
-  <li>Tests use saved search and model responses, so they spend no credits.</li>
-  <li>Live runs are small: the two cities, a misspelled name, a third city and a question no page answers.</li>
+<li>No query returns another member's budget. Plan prices can still hint at the lowest one, and the app says so.</li>
+<li>Location stays in the browser, except for a route or a check-in. Check-ins store "was here" or "visited", not where the person stood.</li>
+<li>Recordings are deleted from Convex and AssemblyAI once written down.</li>
+<li>Trips are for members only. Invite links are random and can be replaced.</li>
+<li>Web pages are treated as data. The model that reads them can change nothing.</li>
+</ul>
+
+<h2>Partners</h2>
+<div class="scroll"><table>
+<tr><th>Partner</th><th>Job</th><th>Where</th></tr>
+<tr><td><b>Convex</b></td><td>Everything behind the screens</td><td><code>convex/</code></td></tr>
+<tr><td><b>Firecrawl</b></td><td>Searches and reads the web for ideas, events and answers</td><td><code>convex/lib/services.ts</code></td></tr>
+<tr><td><b>AssemblyAI</b></td><td>Turns spoken wishes and questions into text</td><td><code>convex/voice.ts</code></td></tr>
+<tr><td><b>WorkOS</b></td><td>Sign-in with AuthKit</td><td><code>convex/auth.config.ts</code>, <code>src/session.tsx</code></td></tr>
+<tr><td><b>Sentry</b></td><td>Errors in the browser and in background jobs</td><td><code>src/errors.tsx</code>, <code>convex/lib/report.ts</code></td></tr>
+</table></div>
+
+<h2>Code</h2>
+<pre>convex/          data, functions, and calls to outside services
+  lib/           rules, planner, caches, queue: small and tested
+src/
+  world/         the map: camera, pins, style, location, routes
+  Panel.tsx      the sheet and side panel every screen sits in
+  City, Go, Reward, Trip, Trips, Me, Guide, Home, Join
+  trip/          plan, quest, story
+  theme.css      the design system
+art/             Pip and the toys, modelled in code
+tests/           rules, end to end, and a two-person walkthrough</pre>
+
+<h2>Tests</h2>
+<ul>
+<li><b>Rules and planner:</b> quotes, names, numbers, matching, plans within budget.</li>
+<li><b>End to end:</b> a real Convex backend with stand-ins for the outside services, so no credits are spent.</li>
+<li><b>Walkthrough:</b> two people in a real browser, on a desktop and a phone, from the globe to deleting the trip.</li>
+<li><b>On a real phone</b> (Moto G32): location, routes, check-in, photo upload and the panel by touch. First paint in about half a second; the globe turns at 90 frames a second and flights run at about 55.</li>
 </ul>
 </main>
 </body>
