@@ -19,17 +19,17 @@ pre{background:var(--surface);border:1px solid var(--line);border-radius:var(--r
 <body>
 <main class="wrap">
 <h1>Architecture</h1>
-<p class="lede">One responsive web app. Convex holds the data, queues every web search and updates screens live, so keys never reach the browser. This is the design; nothing is built yet.</p>
+<p class="lede">One responsive web app. Convex holds the data, queues every web search and updates screens live, so keys never reach the browser. This describes the app as built; it has not yet run against the real outside services.</p>
 
 <h2>System</h2>
 <div class="sys">
   <div class="tier"><b>Device: phone, tablet, desktop</b><div class="nodes">
     <div class="node"><strong>React + Vite web app</strong>Installable; reflows by width</div>
-    <div class="node"><strong>MapLibre</strong>Map with hosted OpenStreetMap tiles</div>
+    <div class="node"><strong>Sketch map</strong>Drawn from coordinates; links to OpenStreetMap</div>
     <div class="node"><strong>Mic, camera, location</strong>Asked for only when used</div>
     <div class="node"><strong>Sentry browser SDK</strong>Errors and traces</div>
   </div></div>
-  <div class="arrow">↕ live queries, mutations · exploring needs no sign-in; saving uses WorkOS AuthKit</div>
+  <div class="arrow">↕ live queries, mutations · exploring needs no sign-in; saving uses WorkOS AuthKit, or a guest identity until it is configured</div>
   <div class="tier"><b>Convex</b><div class="nodes">
     <div class="node"><strong>Queries and mutations</strong>Cities, trips, votes, quests, check-ins</div>
     <div class="node"><strong>Workpool</strong>Background search queue with a parallel limit</div>
@@ -41,7 +41,7 @@ pre{background:var(--surface);border:1px solid var(--line);border-radius:var(--r
     <div class="node"><strong>Geoapify</strong>Finds the city and places near it</div>
     <div class="node"><strong>Firecrawl</strong>Searches the web and reads pages</div>
     <div class="node"><strong>AssemblyAI</strong>Speech to text; spoken replies if time allows</div>
-    <div class="node"><strong>Language model</strong>Provider not chosen. Mastra optional for agent steps</div>
+    <div class="node"><strong>Fireworks</strong>Extracts ideas and answers; estimates costs</div>
   </div></div>
 </div>
 
@@ -69,7 +69,7 @@ pre{background:var(--surface);border:1px solid var(--line);border-radius:var(--r
 <tr><td>Places near a city (Geoapify)</td><td>city and category</td><td>30 days</td></tr>
 <tr><td>Web search results and pages (Firecrawl)</td><td>query or page address</td><td>7 days</td></tr>
 <tr><td>Guide answers with quotes</td><td>city, place and normalised question</td><td>7 days for hours, prices, events; 30 days otherwise</td></tr>
-<tr><td>Generated plans</td><td>trip and a fingerprint of its preferences</td><td>Until preferences change</td></tr>
+<tr><td>Cost estimates</td><td>city and list of places</td><td>30 days</td></tr>
 <tr><td>"Nothing found"</td><td>same key as the question</td><td>1 day, so it is not searched over and over</td></tr>
 </table></div>
 <ul>
@@ -140,7 +140,6 @@ pre{background:var(--surface);border:1px solid var(--line);border-radius:var(--r
 <tr><td>AssemblyAI</td><td>Preferences and questions by voice</td><td><span class="tag done">Required</span></td></tr>
 <tr><td>Sentry</td><td>Errors and traces of search and model calls</td><td><span class="tag done">Required</span></td></tr>
 <tr><td>Firecrawl</td><td>Web search and page reading</td><td><span class="tag main">Core</span></td></tr>
-<tr><td>Mastra, Revyl</td><td>Agent steps; phone testing</td><td><span class="tag side">Optional</span></td></tr>
 <tr><td>Supermemory, Photon</td><td>Trip memory; text messages</td><td><span class="tag locked">Later</span></td></tr>
 </table></div>
 <p>Geoapify is not an event partner; it supplies places. Show its and OpenStreetMap's credit on maps, and check the current terms.</p>
@@ -148,13 +147,14 @@ pre{background:var(--surface);border:1px solid var(--line);border-radius:var(--r
 <h2>Keys needed</h2>
 <p>Set on the Convex deployment, never in the repo: Firecrawl, Geoapify, AssemblyAI, the model provider and Sentry, plus WorkOS client settings. People using the app need none.</p>
 
+<h2>Planning</h2>
+<p>Plans are built by code (<code>convex/lib/planner.ts</code>), not by the model: hearted and matching places first, ordered by nearest neighbour, never above the lowest limit on estimated costs. Events are left for people to add by hand.</p>
+
 <h2>Code layout</h2>
 <pre>waylore/
-  convex/     schema, auth, cities, search, facts, trips, preferences, plan, quests, checkins, lib/
-  src/
-    app/      routes: explore, quests, place, speak, vote, me
-    ui/       tokens.css and components from the design system
-    config.ts APP_NAME, MAX_SEARCH_CITIES, check-in radius, freshness, limits
+  convex/     schema, cities, pipeline, external, guide, trips, planning, checkins, voice, lib/
+  src/        Landing, Explore, Trips, Trip, Join, Guide, trip/ (Crew, Wishes, Plans, Quests, Summary)
+  tests/      unit, e2e (with a service stub), ui walkthrough
   docs/       these documents
   hackathon.md</pre>
 
