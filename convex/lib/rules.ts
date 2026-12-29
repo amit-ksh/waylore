@@ -29,6 +29,28 @@ export function answerTtl(question: string): number {
 
 export const questionQuery = (question: string, city: string) => normalize(`${question} ${city}`);
 
+/** The JSON object in a model reply, even when wrapped in code fences or commentary. */
+export function jsonObject(reply: string): any {
+  const text = reply.replace(/<think>[\s\S]*?<\/think>/g, "");
+  try {
+    return JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
+  } catch {
+    return null;
+  }
+}
+
+/** Markdown to the words a reader sees, so a copied sentence still matches its page. */
+export function plainText(markdown: string): string {
+  return markdown
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/^\s{0,3}(#{1,6}|>|[-*+]|\d+\.)\s+/gm, "")
+    .replace(/(\*\*|__|\*|`)/g, "")
+    .replace(/[ \t]+/g, " ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
 const squash = (s: string) =>
   s.replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, " ").trim().toLowerCase();
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TTL, answerTtl, checkAnswer, normalize, quoteOnPage } from "../../convex/lib/rules";
+import { TTL, answerTtl, checkAnswer, jsonObject, normalize, plainText, quoteOnPage } from "../../convex/lib/rules";
 
 const page = "The glass house was completed in 1889.\nEntry to the garden costs ₹30 for adults.";
 
@@ -32,5 +32,16 @@ describe("cache keys and lifetimes", () => {
   it("keeps changeable facts for less time", () => {
     expect(answerTtl("What time does it open?")).toBe(TTL.liveAnswer);
     expect(answerTtl("Who built it?")).toBe(TTL.answer);
+  });
+});
+
+describe("real-world text", () => {
+  it("matches a sentence copied from a page written in markdown", () => {
+    const page = plainText("## History\n\nThe [glass house](https://x.org) was **completed** in 1889.");
+    expect(quoteOnPage(page, "The glass house was completed in 1889.")).toBe(true);
+  });
+  it("finds the JSON in a wrapped model reply", () => {
+    expect(jsonObject('<think>{no}</think>Here you go:\n```json\n{"a":1}\n```')).toEqual({ a: 1 });
+    expect(jsonObject("no json here")).toBeNull();
   });
 });

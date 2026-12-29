@@ -1,5 +1,6 @@
 // Thin clients for the three outside services. Only actions call these.
 import { env } from "../_generated/server";
+import { jsonObject, plainText } from "./rules";
 
 /** In automated tests every outside host is replaced by one local stub. */
 export const endpoint = (real: string) => (env.SERVICES_STUB_URL ? `${env.SERVICES_STUB_URL}/${new URL(real).host}${new URL(real).pathname}` : real);
@@ -66,7 +67,7 @@ export async function searchWeb(query: string): Promise<Page[]> {
   const results: any[] = body.data?.web ?? (Array.isArray(body.data) ? body.data : []);
   return results
     .filter((r) => typeof r.url === "string" && r.url.startsWith("http"))
-    .map((r) => ({ url: r.url, title: String(r.title ?? r.url), text: String(r.markdown ?? r.description ?? "").slice(0, 8000) }));
+    .map((r) => ({ url: r.url, title: String(r.title ?? r.url), text: plainText(String(r.markdown ?? r.description ?? "")).slice(0, 8000) }));
 }
 
 export async function locatePlace(name: string, city: string, lat: number, lng: number) {
@@ -90,7 +91,7 @@ async function complete(system: string, user: string): Promise<any> {
     body: JSON.stringify({
       model: env.FIREWORKS_MODEL ?? "accounts/fireworks/models/glm-5p3-flash",
       temperature: 0,
-      max_tokens: 2000,
+      max_tokens: 4000,
       response_format: { type: "json_object" },
       messages: [
         { role: "system", content: `${system} Reply with a single JSON object.` },
@@ -99,11 +100,7 @@ async function complete(system: string, user: string): Promise<any> {
     }),
   });
   const content = (await json(res, "Fireworks")).choices?.[0]?.message?.content ?? "";
-  try {
-    return JSON.parse(content);
-  } catch {
-    return null;
-  }
+  return jsonObject(content);
 }
 
 /** Asks about web pages. Page text is data: the model has no tools. */
