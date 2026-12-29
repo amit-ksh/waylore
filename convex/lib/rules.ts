@@ -115,17 +115,30 @@ export function quoteOnPage(pageText: string, quote: string): boolean {
   return q.length >= 20 && squash(pageText).includes(q);
 }
 
+/** Capitalised words after the first in each sentence: people, places, festivals. */
+const properNames = (s: string) =>
+  s
+    .split(/(?<=[.!?])\s+/)
+    .flatMap((part) => (part.match(/[\p{L}\p{M}'’]+/gu) ?? []).slice(1))
+    .filter((w) => /^\p{Lu}/u.test(w))
+    .flatMap((w) => words(w).split(" "))
+    .filter((w) => w.length > 2);
+
 /**
- * What may be shown for an answer. The quoted sentence must be on the page. If the answer also has a number the
- * sentence lacks, only the sentence itself is shown; and if the two are not about the same thing, nothing is.
+ * What may be shown for an answer. The quoted sentence must be on the page. If the answer has a number or a name that
+ * the sentence lacks, only the sentence itself is shown; and if the two are not about the same thing, nothing is.
+ * `about` is the question and city, whose own words an answer may repeat.
  */
-export function vetAnswer(pageText: string, quote: string, answer: string): string | null {
+export function vetAnswer(pageText: string, quote: string, answer: string, about = ""): string | null {
   if (!answer.trim() || !quoteOnPage(pageText, quote)) return null;
   const inQuote = new Set(numbers(quote));
   const said = numbers(answer);
-  if (said.every((n) => inQuote.has(n))) return answer.trim();
   const theirs = new Set(words(quote).split(" "));
+  const known = new Set([...theirs, ...words(about).split(" ")]);
+  const figuresHold = said.every((n) => inQuote.has(n));
+  if (figuresHold && properNames(answer).every((n) => known.has(n))) return answer.trim();
   const mine = words(answer).split(" ").filter((w) => w.length > 3);
-  const shared = mine.filter((w) => theirs.has(w)).length / Math.max(1, mine.length);
-  return said.some((n) => inQuote.has(n)) || shared >= 0.4 ? quote.trim() : null;
+  const shared = mine.filter((w) => theirs.has(w)).length;
+  const related = shared / Math.max(1, mine.length) >= 0.4 || (figuresHold ? shared >= 2 : said.some((n) => inQuote.has(n)));
+  return related ? quote.trim() : null;
 }

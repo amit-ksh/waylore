@@ -5,7 +5,7 @@ import { eventsCache, geoCache, photosCache, ideasCache, locateCache, placesCach
 import type { Idea } from "./lib/ideas";
 import type { Stop } from "./lib/planner";
 import { report } from "./lib/report";
-import { TTL, answerTtl, normalize, questionQuery, vetAnswer } from "./lib/rules";
+import { TTL, alsoKnownAs, answerTtl, normalize, questionQuery, vetAnswer } from "./lib/rules";
 import { askModel, type City } from "./lib/services";
 
 /** Gives web ideas a map position, so they can be shown and checked into. Events keep none. */
@@ -68,12 +68,12 @@ export const answerQuestion = internalAction({
       const out = await askModel(
         `Question about ${city}: ${question}\nReturn {"answer","quote","url"}. ` +
           `If no page answers it, return {"answer":""}. If pages disagree, use the most authoritative one, such as an official site or Wikipedia. ` +
-          `quote is the one sentence that answers it best. answer says in one or two plain sentences only what that quote supports: no other figures, no other sources, no caveats.`,
+          `quote is the one sentence that answers it best. answer says in one or two plain sentences only what that quote supports: no other figures, names or sources, no caveats.`,
         pages,
       );
       const page = pages.find((p) => p.url === out?.url);
       const quote = String(out.quote ?? "");
-      const answer = page ? vetAnswer(page.text, quote, String(out.answer ?? "")) : null;
+      const answer = page ? vetAnswer(page.text, quote, String(out.answer ?? ""), [question, city, ...alsoKnownAs(city)].join(" ")) : null;
       await ctx.runMutation(internal.guide.save, {
         id,
         ...(answer && page

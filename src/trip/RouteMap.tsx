@@ -42,6 +42,8 @@ export default function RouteMap({ quests, you, selected, onSelect, onYou }: { q
     }
     map.current = view;
     view.on("load", () => {
+      // The credit starts folded into its button, so it does not cover the map on a phone.
+      box.current?.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
       const main = placed.filter((q) => q.type === "main");
       view.addSource("route", { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: main.map((q) => [q.stop.lng!, q.stop.lat!]) } } });
       view.addLayer({ id: "route", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#2f7a50", "line-width": 4, "line-dasharray": [0.1, 2] } });

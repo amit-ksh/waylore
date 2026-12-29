@@ -21,6 +21,12 @@ describe("quote check", () => {
     expect(vetAnswer(page, quote, "It was completed in 1889, though some say 1890.")).toBe(quote);
     expect(vetAnswer(page, "Entry to the garden costs ₹30 for adults.", "Entry to the garden costs adults a small fee, set in 2019.")).toBe("Entry to the garden costs ₹30 for adults.");
   });
+  it("falls back to the sentence when the answer names something of its own", () => {
+    const shows = "It holds two flower shows and has over 1,000 species of plants.";
+    expect(vetAnswer(shows, shows, "Lalbagh is known for plants and flower shows around Republic Day.", "What is Lalbagh known for? Bengaluru")).toBe(shows);
+    expect(vetAnswer(shows, shows, "Lalbagh is known for its plants and two flower shows.", "What is Lalbagh known for? Bengaluru")).toBe("Lalbagh is known for its plants and two flower shows.");
+    expect(vetAnswer(page, quote, "The architect was John Cameron.", "Who designed it?")).toBeNull();
+  });
   it("shows nothing when the sentence is about something else, or the answer is empty", () => {
     expect(vetAnswer(page, quote, "It is 45 metres tall.")).toBeNull();
     expect(vetAnswer(page, "The glass house was moved in 1999.", "It was moved in 1999.")).toBeNull();
