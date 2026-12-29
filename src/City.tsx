@@ -14,6 +14,7 @@ import { Hud, Level, MapButtons } from "./Hud";
 import { WORTH, away, datesText, go, nearestCard, reason } from "./lib";
 import { Panel, type Snap } from "./Panel";
 import { PlaceBody, PlaceHead } from "./Place";
+import { dropCity, isSaved, saveCity, useKept, useOnline, useSavedCities } from "./offline";
 import { useSession } from "./session";
 import { Icon, Photo, Says, Sheet, Tile, Toy, Xp, deed, kindName, useToast, type Kind } from "./ui";
 import { useHere } from "./world/location";
@@ -33,14 +34,17 @@ export default function City({ name }: { name: string }) {
   const [searching, setSearching] = useState(false);
   const [planning, setPlanning] = useState(false);
   const deck = useRef<HTMLUListElement>(null);
+  const online = useOnline();
 
   const request = useMutation({ mutationFn: useConvexMutation(api.cities.request) });
   const { mutate } = request;
   useEffect(() => mutate({ name }), [name, mutate]);
   // If starting a search fails (say the daily limit), a city already stored still shows.
-  const cityKey = request.data ?? (request.isError ? normalize(name) : undefined);
-  const { data } = useQuery(convexQuery(api.cities.get, cityKey ? { key: cityKey } : "skip"));
-  const failed = request.isError && !data;
+  const cityKey = request.data ?? (request.isError || !online ? normalize(name) : undefined);
+  const live = useQuery(convexQuery(api.cities.get, cityKey ? { key: cityKey } : "skip")).data;
+  const anySaved = useSavedCities().length > 0;
+  const data = useKept(cityKey && `city:${cityKey}`, live ?? undefined, isSaved(cityKey));
+  const failed = (request.isError || !online) && !data;
   const city = data?.city;
   const loading = !failed && city?.status !== "ready" && city?.status !== "error";
   const title = city?.name ?? name;
@@ -49,8 +53,10 @@ export default function City({ name }: { name: string }) {
   }, [cityKey]);
 
   const mine = useQuery(convexQuery(api.trips.mine, session.ready ? session.auth : "skip"));
-  const tripId = mine.data?.find((t) => t.cityKey === cityKey)?._id;
-  const { data: trip } = useQuery(convexQuery(api.trips.get, tripId ? { ...session.auth, tripId } : "skip"));
+  const tripId = useKept("trips", mine.data, anySaved)?.find((t) => t.cityKey === cityKey)?._id;
+  const liveTrip = useQuery(convexQuery(api.trips.get, tripId ? { ...session.auth, tripId } : "skip")).data;
+  // A saved city takes its trip along.
+  const trip = useKept(tripId && `trip:${tripId}`, liveTrip ?? undefined, isSaved(cityKey));
 
   const quests = new Map(trip?.quests.map((q) => [q.stop.externalId, q]));
   const visitTo = (p: Place) => quests.get(p.externalId)?.checkins.find((c) => c.yours);
@@ -100,6 +106,9 @@ export default function City({ name }: { name: string }) {
   const create = useMutation({ mutationFn: useConvexMutation(api.trips.create) });
   const redate = useMutation({ mutationFn: useConvexMutation(api.trips.setDates) });
   const start = async (p: Place, now: boolean) => {
+    const known = quests.get(p.externalId);
+    if (known && now) return go(`/trip/${tripId}?go=${known._id}`);
+    if (!online) return toast({ text: "New quests need a connection. The ones in your quest log still work." });
     if (!session.ready) return session.signIn();
     const to = await accept.mutateAsync({ ...session.auth, cityKey: cityKey!, externalId: p.externalId }).catch(() => null);
     if (!to) return;
@@ -181,7 +190,7 @@ export default function City({ name }: { name: string }) {
           <div className="stack" style={{ gap: 20 }}>
             {(failed || city?.status === "error") && (
               <Says pose="oops">
-                <p>{failed ? reason(request.error) : city?.error}</p>
+                <p>{!online ? "You're offline, and this city isn't saved on this device." : failed ? reason(request.error) : city?.error}</p>
                 <button className="link" onClick={() => (failed ? mutate({ name }) : setSearching(true))}>{failed ? "Try again" : "Search another city"}</button>
               </Says>
             )}
@@ -210,6 +219,7 @@ export default function City({ name }: { name: string }) {
             )}
             {city?.status === "ready" && city.error && <p className="error">{city.error}</p>}
             {city?.status === "ready" && !city.researched && !city.error && <p className="card small">These come from the map. Pip reads the web for two cities for now, and {title} is not one of them.</p>}
+            {city?.status === "ready" && filter === "all" && <SaveCard data={data!} online={online} />}
             {rest.length > 0 && (
               <section>
                 <div className="section-head"><h2>{near ? "Closest to you" : "More to find"}</h2></div>
@@ -236,5 +246,36 @@ export default function City({ name }: { name: string }) {
         <CitySearch autoFocus onDone={() => setSearching(false)} />
       </Sheet>
     </>
+  );
+}
+
+function SaveCard({ data, online }: { data: { city: Doc<"cities">; places: Place[] }; online: boolean }) {
+  const toast = useToast();
+  const [share, setShare] = useState<number | null>(null);
+  const saved = isSaved(data.city.key);
+  if (!online && !saved) return null;
+  const save = async () => {
+    setShare(0);
+    try {
+      await saveCity(data, setShare);
+      toast({ text: `${data.city.name} works without a signal now` });
+    } catch (e) {
+      toast({ text: reason(e) });
+    }
+    setShare(null);
+  };
+  return (
+    <section className="card row" style={{ gap: 14 }}>
+      <Toy name="suitcase" size={48} />
+      <div className="grow stack" style={{ gap: 5 }}>
+        <h2 style={{ fontSize: 17 }}>{saved ? "Saved on this device" : "Take it offline"}</h2>
+        {share === null ? (
+          <p className="small quiet">{saved ? "Map, places and your quests open without a signal." : "Save the map, places and photos for when there is no signal."}</p>
+        ) : (
+          <div className="bar" role="progressbar" aria-label="Saving" aria-valuenow={Math.round(share * 100)} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${share * 100}%` }} /></div>
+        )}
+      </div>
+      {saved ? <button className="link" onClick={() => dropCity(data.city.key)}>Remove</button> : <button className="btn small" disabled={share !== null} onClick={save}><Icon name="save" /> Save</button>}
+    </section>
   );
 }

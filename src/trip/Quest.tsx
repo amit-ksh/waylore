@@ -10,6 +10,7 @@ import { PlaceBody, PlaceHead } from "../Place";
 import { useSession } from "../session";
 import type { TabProps, TripData } from "../Trip";
 import { Icon, Photo, Ring, Says, Tile, Xp, useToast } from "../ui";
+import { useCrew } from "../world/crew";
 import { useHere } from "../world/location";
 import { useRoute } from "../world/route";
 import { useScene } from "../world/scene";
@@ -40,7 +41,8 @@ export default function Quest({ data, tripId, frame, setSnap, pickDates }: TabPr
     setLow("half");
   };
   const pins = pinsOf(quests);
-  useScene({ place: placeOf(data), pins, selected: picked, onPick: pick, line }, [pinsKey(pins), picked, line, data.city.lat]);
+  const crew = useCrew(data.members.length > 1 ? tripId : undefined);
+  useScene({ place: placeOf(data), pins, selected: picked, onPick: pick, line, crew: crew.others }, [crew.others.map((c) => `${c.id}${c.lat}${c.lng}`).join(), pinsKey(pins), picked, line, data.city.lat]);
 
   const gone = { onError: (e: unknown) => toast({ text: reason(e) }) };
   const remove = useMutation({ mutationFn: useConvexMutation(api.trips.removeQuest), onSuccess: () => { setPicked(undefined); toast({ text: "Removed from the trip" }); }, ...gone });
@@ -124,6 +126,12 @@ export default function Quest({ data, tripId, frame, setSnap, pickDates }: TabPr
         <Ring value={done / quests.length} size={78}><strong style={{ fontSize: 22 }}>{done}</strong></Ring>
         <div><h2>{done} of {quests.length} done</h2><p className="quiet">{data.me.points} XP on this trip</p></div>
       </section>
+      {data.members.length > 1 && (
+        <section className="card row" style={{ gap: 14 }}>
+          <span className="grow"><h2 style={{ fontSize: 17 }}>{crew.on ? "Your crew can see you" : "Show your crew where you are"}</h2><span className="small quiet">{crew.others.length ? `${crew.others.map((c) => c.name).join(", ")} ${crew.others.length === 1 ? "is" : "are"} on the map. ` : ""}{crew.on ? "It ends by itself within 2 hours." : "Only this trip, for up to 2 hours."}</span></span>
+          <button className={`btn small ${crew.on ? "white" : "dark"}`} onClick={crew.on ? crew.stop : crew.start}>{crew.on ? "Stop" : "Share"}</button>
+        </section>
+      )}
       {days.map((d) => (
         <section key={d}>
           <div className="section-head"><h2>{dayText(data.trip.startDate, d)}</h2></div>

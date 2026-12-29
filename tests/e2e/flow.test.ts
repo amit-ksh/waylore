@@ -220,10 +220,10 @@ describe("a trip", () => {
   it("scores check-ins: visited first, upgraded to verified on arrival, never twice", async () => {
     const quest = (await trip(alice))!.quests.find((q) => q.type === "main")!;
     const at = { guest: alice, tripId, questId: quest._id };
-    expect(await db.mutation(api.checkins.checkIn, at)).toEqual({ method: "visited", gained: 30 });
-    expect(await db.mutation(api.checkins.checkIn, { ...at, lat: 0, lng: 0 })).toEqual({ method: "visited", gained: 0 });
-    expect(await db.mutation(api.checkins.checkIn, { ...at, lat: quest.stop.lat, lng: quest.stop.lng })).toEqual({ method: "verified", gained: 70 });
-    expect(await db.mutation(api.checkins.checkIn, { ...at, lat: quest.stop.lat, lng: quest.stop.lng })).toEqual({ method: "verified", gained: 0 });
+    expect(await db.mutation(api.checkins.checkIn, at)).toMatchObject({ method: "visited", gained: 30 });
+    expect(await db.mutation(api.checkins.checkIn, { ...at, lat: 0, lng: 0 })).toMatchObject({ method: "visited", gained: 0 });
+    expect(await db.mutation(api.checkins.checkIn, { ...at, lat: quest.stop.lat, lng: quest.stop.lng })).toMatchObject({ method: "verified", gained: 70 });
+    expect(await db.mutation(api.checkins.checkIn, { ...at, lat: quest.stop.lat, lng: quest.stop.lng })).toMatchObject({ method: "verified", gained: 0 });
     expect((await trip(alice))!.me.points).toBe(100);
     await expect(db.mutation(api.trips.removeQuest, { guest: alice, tripId, questId: quest._id })).rejects.toThrow(/checked in/);
   });
@@ -258,6 +258,7 @@ describe("straight from the map", () => {
   const dana = "d".repeat(64);
   let roam: Id<"trips">;
   let questId: Id<"quests">;
+  const today = new Date().toISOString().slice(0, 10);
 
   it("starts a free-roaming adventure with the first side quest, and adds the next to it", async () => {
     await db.mutation(api.users.save, { guest: dana, name: "Dana" });
@@ -300,12 +301,36 @@ describe("straight from the map", () => {
   it("counts real check-ins in the passport", async () => {
     expect(await db.query(api.users.passport, { guest: dana })).toMatchObject({ count: { total: 0 }, cities: [] });
     const quest = (await db.query(api.trips.get, { guest: dana, tripId: roam }))!.quests.find((q) => q._id === questId)!;
-    await db.mutation(api.checkins.checkIn, { guest: dana, tripId: roam, questId, lat: quest.stop.lat, lng: quest.stop.lng });
+    await db.mutation(api.checkins.checkIn, { guest: dana, tripId: roam, questId, lat: quest.stop.lat, lng: quest.stop.lng, day: today });
     const passport = (await db.query(api.users.passport, { guest: dana }))!;
     expect(passport.count).toMatchObject({ total: 1, verified: 1, side: 1, sight: 1, finished: 0 });
     expect(passport.cities).toMatchObject([{ key: cityKey, visits: 1 }]);
-    expect((await db.query(api.users.me, { guest: dana }))!.points).toBe(40);
+    // 40 for the side quest, plus whatever of today's challenges it finished, paid once.
+    const { challenges, streak, playedToday } = (await db.query(api.users.today, { guest: dana, day: today }))!;
+    const bonus = challenges.filter((c) => c.have >= c.need).reduce((n, c) => n + c.xp, 0);
+    expect({ streak, playedToday }).toEqual({ streak: 1, playedToday: true });
+    expect((await db.query(api.users.me, { guest: dana }))!.points).toBe(40 + bonus);
+    const again = await db.mutation(api.checkins.checkIn, { guest: dana, tripId: roam, questId, lat: quest.stop.lat, lng: quest.stop.lng, day: today });
+    expect(again).toMatchObject({ gained: 0, dailies: [] });
+    expect((await db.query(api.users.me, { guest: dana }))!.points).toBe(40 + bonus);
     expect(await db.query(api.users.passport, { guest: "x".repeat(64) })).toBeNull();
+  });
+
+  it("shares a position only with the crew, only while asked to", async () => {
+    const at = { lat: 12.97, lng: 77.59 };
+    const { inviteCode } = (await db.query(api.trips.get, { guest: dana, tripId: roam }))!.trip;
+    await db.mutation(api.trips.join, { guest: bob, inviteCode });
+    // An update without a start does nothing.
+    expect(await db.mutation(api.crew.share, { guest: dana, tripId: roam, ...at, start: false })).toBeNull();
+    await db.mutation(api.crew.share, { guest: dana, tripId: roam, ...at, start: true });
+    await db.mutation(api.crew.share, { guest: dana, tripId: roam, lat: 12.98, lng: 77.6, start: false });
+    expect(await db.query(api.crew.where, { guest: bob, tripId: roam })).toMatchObject([{ name: "Dana", lat: 12.98, you: false }]);
+    expect(await db.query(api.crew.where, { guest: eve, tripId: roam })).toEqual([]);
+    expect(await db.query(api.crew.where, { tripId: roam })).toEqual([]);
+    await expect(db.mutation(api.crew.share, { guest: eve, tripId: roam, ...at, start: true })).rejects.toThrow(/not on this trip/);
+    await db.mutation(api.crew.stop, { guest: dana });
+    expect(await db.query(api.crew.where, { guest: bob, tripId: roam })).toEqual([]);
+    await db.mutation(api.trips.leave, { guest: bob, tripId: roam });
   });
 
   it("becomes a trip to plan once it has dates", async () => {

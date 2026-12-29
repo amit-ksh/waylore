@@ -7,6 +7,7 @@ import { Hud } from "./Hud";
 import { go, levelOf } from "./lib";
 import { Panel } from "./Panel";
 import { useSession } from "./session";
+import { Today } from "./Today";
 import { SignInCard } from "./Trips";
 import { Logo, Photo, Pip, Ring, Toy, useToast } from "./ui";
 import { useScene, type Pin } from "./world/scene";
@@ -41,6 +42,7 @@ export default function Me() {
                 </div>
               </div>
             </section>
+            <Today />
             <section>
               <div className="section-head"><h2>Badges</h2><span className="small quiet">{badges.filter(isWon).length} of {badges.length}</span></div>
               <ul className="badges">

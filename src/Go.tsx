@@ -6,15 +6,18 @@ import type { Id } from "../convex/_generated/dataModel";
 import { CHECKIN_METRES, metres } from "../convex/lib/geo";
 import { badgesOf, isWon } from "./badges";
 import { Hud } from "./Hud";
-import { WORTH, away, minutes, reason, type Position } from "./lib";
+import { WORTH, away, isoDay, minutes, reason, type Position } from "./lib";
+import { checkInLater, useOnline } from "./offline";
 import { Panel } from "./Panel";
-import Reward from "./Reward";
+import Reward, { type Daily } from "./Reward";
 import { useSession } from "./session";
+import { canSpeak, hush, say, setVoice, voiceOn } from "./speech";
 import type { TripData } from "./Trip";
-import { Icon, Pip, Ring, Says, Tile, Xp, type IconName } from "./ui";
+import { Icon, Pip, Ring, Says, Tile, Xp, useToast, type IconName } from "./ui";
 import { followMe, useHere, useRefused } from "./world/location";
 import { along, useRoute, type Mode } from "./world/route";
 import { useScene } from "./world/scene";
+import { useCrew } from "./world/crew";
 
 const modes: [Mode, string][] = [["walk", "Walk"], ["bicycle", "Cycle"], ["drive", "Drive"]];
 const arrow = (text: string): IconName => (/\bleft\b/i.test(text) ? "turnLeft" : /\bright\b/i.test(text) ? "turnRight" : /destination|arrive/i.test(text) ? "flag" : "ahead");
@@ -31,7 +34,11 @@ export default function Go({ data, tripId, quest, onEnd }: { data: TripData; tri
   const mode = picked ?? (gap > 5000 && Number.isFinite(gap) ? "drive" : "walk");
   const [origin, setOrigin] = useState<Position | null>(here);
   const asked = useRef(0);
-  const [won, setWon] = useState<{ gained: number; verified: boolean; before: number; had: string[] } | null>(null);
+  const [won, setWon] = useState<{ gained: number; verified: boolean; before: number; had: string[]; dailies: Daily[]; streak: number } | null>(null);
+  const toast = useToast();
+  const online = useOnline();
+  const crew = useCrew(data.members.length > 1 ? tripId : undefined);
+  const [voice, setVoiceNow] = useState(voiceOn);
 
   useEffect(() => void followMe(), []);
   const arrived = gap <= CHECKIN_METRES;
@@ -54,23 +61,44 @@ export default function Go({ data, tripId, quest, onEnd }: { data: TripData; tri
       selected: quest._id,
       line: reachable ? route?.line : undefined,
       target: target ?? undefined,
+      crew: crew.others,
     },
-    [quest._id, route, Boolean(reachable), data.city.lat],
+    [crew.others.map((c) => `${c.id}${c.lat}${c.lng}`).join(), quest._id, route, Boolean(reachable), data.city.lat],
   );
+
+  // Turns are read out as they come up: once when they become next, and again close by.
+  const said = useRef("");
+  const close = way ? way.toNext < 40 : false;
+  const line = arrived ? `You made it to ${stop.name}. Check in!` : way && reachable ? `${close || way.toNext < 12 ? "" : `In ${away(way.toNext).replace(" km", " kilometres").replace(" m", " metres")}, `}${way.next.text}` : "";
+  const cue = arrived ? "arrived" : way && reachable ? `${way.next.text}${close}` : "";
+  useEffect(() => {
+    if (!voice || !cue || said.current === cue) return;
+    said.current = cue;
+    say(line);
+  }, [voice, cue]);
+  useEffect(() => hush, []);
 
   const { data: passport } = useQuery(convexQuery(api.users.passport, session.auth));
   const checkIn = useConvexMutation(api.checkins.checkIn);
   const arrive = useMutation({
     mutationFn: async () => {
       const at = await followMe();
-      return { ...(await checkIn({ ...session.auth, tripId, questId: quest._id, ...(at ?? {}) })), before: session.points, had: passport ? badgesOf(passport).filter(isWon).map((b) => b.id) : [] };
+      return { ...(await checkIn({ ...session.auth, tripId, questId: quest._id, day: isoDay(), ...(at ?? {}) })), before: session.points, had: passport ? badgesOf(passport).filter(isWon).map((b) => b.id) : [] };
     },
-    onSuccess: ({ method, gained, before, had }) => {
-      setWon({ gained, verified: method === "verified", before, had });
+    onSuccess: ({ method, gained, before, had, dailies, streak }) => {
+      setWon({ gained, verified: method === "verified", before, had, dailies, streak });
       navigator.vibrate?.(method === "verified" ? [30, 60, 30, 60, 80] : 25);
     },
   });
   const worth = WORTH[quest.type];
+  const press = async () => {
+    if (online) return arrive.mutate();
+    const at = await followMe();
+    checkInLater({ tripId, questId: quest._id, name: stop.name, day: isoDay(), ...(at ?? {}) });
+    onEnd();
+    // After leaving, since changing screens clears messages.
+    toast({ text: "Saved. It counts as soon as you're back online." });
+  };
 
   return (
     <>
@@ -95,6 +123,7 @@ export default function Go({ data, tripId, quest, onEnd }: { data: TripData; tri
               <h1 style={{ fontSize: 21 }}>{stop.name}</h1>
               <p className="quiet" aria-live="polite">{arrived ? "You are right here" : way ? `${minutes(route!.seconds * (way.left / Math.max(1, route!.metres)))}, ${away(way.left)}` : Number.isFinite(gap) ? `${away(gap)} away` : quest.type === "main" ? "Main quest" : "Side quest"}</p>
             </div>
+            {canSpeak && reachable && <button className="round soft" aria-pressed={voice} aria-label={voice ? "Turn spoken directions off" : "Turn spoken directions on"} onClick={() => { said.current = ""; setVoice(!voice); setVoiceNow(!voice); }}><Icon name={voice ? "sound" : "mute"} /></button>}
             <button className="round soft" aria-label="Stop" onClick={onEnd}><Icon name="close" /></button>
           </div>
 
@@ -106,17 +135,19 @@ export default function Go({ data, tripId, quest, onEnd }: { data: TripData; tri
             <Says pose="search" busy>Looking for you. Your phone may ask if that's all right.</Says>
           ) : gap >= 200_000 ? (
             <Says pose="think">That's {away(gap)} away. Get to the city first and I'll walk you the rest.</Says>
+          ) : !online ? (
+            <Says pose="think">No signal, so no route. Pip on the map is you: head for the pin. Check-ins still count once you're back online.</Says>
           ) : reachable && !isPending && !route ? (
             <Says pose="oops">{isError ? "I couldn't get the route. Try another way of travelling." : "I found no way there like that. Try another way of travelling."}</Says>
           ) : null}
 
-          {reachable && (
+          {reachable && online && (
             <div className="segments" role="group" aria-label="How you travel">
               {modes.map(([key, label]) => <button key={key} aria-pressed={mode === key} onClick={() => setPicked(key)}><span className="row" style={{ justifyContent: "center", gap: 7 }}><Icon name={key} /> {label}</span></button>)}
             </div>
           )}
           <div>
-            <button className={`btn full ${arrived ? "" : "soft"}`} disabled={arrive.isPending} onClick={() => arrive.mutate()}>{arrive.isPending ? "Checking" : arrived ? "Check in" : "Check in from here"} <Xp n={arrived ? worth.near : worth.far} /></button>
+            <button className={`btn full ${arrived ? "" : "soft"}`} disabled={arrive.isPending} onClick={press}>{arrive.isPending ? "Checking" : arrived ? "Check in" : "Check in from here"} <Xp n={arrived ? worth.near : worth.far} /></button>
             {!arrived && <p className="small quiet" style={{ textAlign: "center" }}>{worth.near} XP if you check in within {CHECKIN_METRES} metres.</p>}
           </div>
           {arrive.isError && <p className="error" role="alert">{reason(arrive.error)}</p>}

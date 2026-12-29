@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { Map as MapView, Marker, setWorkerUrl, type GeoJSONSource } from "maplibre-gl";
+import { addProtocol, Map as MapView, Marker, setWorkerUrl, type GeoJSONSource } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { CHECKIN_METRES, metres } from "../../convex/lib/geo";
 import { onPhone } from "../lib";
+import { mapPart, useSavedCities } from "../offline";
 import { kindName, thumb } from "../ui";
 import { followMe, useHere } from "./location";
 import { setMapTools } from "./tools";
@@ -11,6 +12,12 @@ import { useInset, useSceneNow, type Pin } from "./scene";
 import { mapStyle } from "./style";
 
 setWorkerUrl(workerUrl);
+// Only once a city is saved does the map fetch through here, so an unsaved map stays as fast as it can be.
+addProtocol("kept", async ({ url, type }, abort) => {
+  const res = await mapPart(url.replace("kept://", "https://"), abort.signal);
+  if (!res.ok) throw new Error(`Map part failed with status ${res.status}`);
+  return { data: type === "json" ? await res.json() : await res.arrayBuffer() };
+});
 
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const TILT = 52;
@@ -109,6 +116,8 @@ export default function WorldMap() {
   const scene = useSceneNow();
   const inset = useInset();
   const here = useHere();
+  const keeping = useRef(false);
+  keeping.current = useSavedCities().length > 0;
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<MapView | null>(null);
   const pins = useRef(new Map<string, { marker: Marker; b: HTMLButtonElement; pin: Pin }>());
@@ -151,6 +160,7 @@ export default function WorldMap() {
         bearing: first ? -14 : 0,
         maxPitch: 68,
         attributionControl: false,
+        transformRequest: (url) => ({ url: keeping.current && url.startsWith("https://tiles.openfreemap.org/") ? url.replace("https://", "kept://") : url }),
         fadeDuration: 150,
         canvasContextAttributes: { antialias: !onPhone() },
         // Phones have more pixels than the eye can use here, and fewer to draw keeps flights smooth.
@@ -225,6 +235,7 @@ export default function WorldMap() {
       cancelAnimationFrame(frame);
       setMapTools(null);
       pins.current.clear();
+      crew.current.clear();
       you.current = null;
       view.remove();
       map.current = null;
@@ -310,6 +321,38 @@ export default function WorldMap() {
     else if (Math.abs(view.getZoom() - to.zoom) > 4) view.flyTo({ ...to, padding, duration: still() ? 0 : 3000, curve: 1.5 });
     else view.easeTo({ ...to, padding, duration: 900 });
   }, [goal, inset.bottom, inset.left, inset.top]);
+
+  // --- the crew, when they choose to be seen ---
+  const crew = useRef(new Map<string, Marker>());
+  const crewKey = (scene.crew ?? []).map((c) => `${c.id}${c.name}${c.lat},${c.lng}`).join();
+  useEffect(() => {
+    const view = map.current;
+    if (!view) return;
+    const now = new Map((scene.crew ?? []).map((c) => [c.id, c]));
+    for (const [id, marker] of crew.current) {
+      if (now.has(id)) continue;
+      marker.remove();
+      crew.current.delete(id);
+    }
+    for (const c of now.values()) {
+      const old = crew.current.get(c.id);
+      if (old) {
+        old.setLngLat([c.lng, c.lat]);
+        continue;
+      }
+      const el = document.createElement("div");
+      el.className = "mate";
+      el.setAttribute("role", "img");
+      el.setAttribute("aria-label", `${c.name} is here`);
+      const face = document.createElement("span");
+      face.textContent = c.name.slice(0, 1).toUpperCase();
+      const name = document.createElement("b");
+      name.textContent = c.name;
+      el.append(face, name);
+      el.style.zIndex = "290";
+      crew.current.set(c.id, new Marker({ element: el, anchor: "bottom", opacityWhenCovered: "0" }).setLngLat([c.lng, c.lat]).addTo(view));
+    }
+  }, [crewKey, ready]);
 
   // --- Pip is you ---
   useEffect(() => {

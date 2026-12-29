@@ -10,7 +10,10 @@ import { WORKOS_CLIENT_ID } from "../convex/lib/publicConfig";
 import App from "./App";
 import { ErrorBoundary, reportProblem } from "./errors";
 import { GuestSession, WorkosSession } from "./session";
+import { startOffline } from "./offline";
 import "./theme.css";
+
+startOffline();
 
 // The browser walkthrough cannot sign in, so it starts the dev server with VITE_GUEST_ONLY=1.
 const workosId = import.meta.env.VITE_GUEST_ONLY === "1" ? "" : WORKOS_CLIENT_ID;

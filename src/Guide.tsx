@@ -7,6 +7,7 @@ import type { Id } from "../convex/_generated/dataModel";
 import CitySearch from "./CitySearch";
 import { reason, siteOf, upload, useRecorder } from "./lib";
 import { useSession } from "./session";
+import { canSpeak, hush, say, useSpeaking } from "./speech";
 import { Icon, Says, Sheet } from "./ui";
 
 type Subject = { cityKey: string; cityName: string; enabled: boolean; names: string[] };
@@ -67,6 +68,8 @@ function Conversation({ subject, first, asked, onAsked }: { subject: Subject; fi
   });
   const send = (question: string) => question.trim() && ask.mutate({ cityKey: subject.cityKey, question: question.trim() });
 
+  const aloud = useRef(false);
+  useEffect(() => hush, []);
   const begun = useRef(false);
   useEffect(() => {
     if (first && !begun.current) send(first);
@@ -84,7 +87,12 @@ function Conversation({ subject, first, asked, onAsked }: { subject: Subject; fi
       const storageId = await upload(await getUrl(session.auth), audio);
       return await hear({ ...session.auth, storageId: storageId as Id<"_storage"> });
     },
-    onSuccess: (heard) => (heard ? send(heard) : undefined),
+    onSuccess: (heard) => {
+      if (!heard) return;
+      // Asked aloud, so answered aloud.
+      aloud.current = true;
+      send(heard);
+    },
   });
   const mic = useRecorder((audio) => speak.mutate(audio));
   const [a, b, c] = subject.names;
@@ -109,7 +117,7 @@ function Conversation({ subject, first, asked, onAsked }: { subject: Subject; fi
           </div>
         </>
       )}
-      {asked.map((q) => <Answer key={q.id} {...q} />)}
+      {asked.map((q, i) => <Answer key={q.id} {...q} aloud={i === asked.length - 1 ? aloud : undefined} />)}
       {ask.isPending && <p className="asked">{ask.variables?.question}</p>}
       {problem && <p className="error" role="alert">{problem}</p>}
       <div ref={end} />
@@ -132,9 +140,16 @@ function Conversation({ subject, first, asked, onAsked }: { subject: Subject; fi
   );
 }
 
-function Answer({ id, question }: Asked) {
+function Answer({ id, question, aloud }: Asked & { aloud?: React.RefObject<boolean> }) {
+  const speaking = useSpeaking() === id;
   const { data } = useQuery(convexQuery(api.guide.get, { id }));
   const report = useMutation({ mutationFn: useConvexMutation(api.guide.report) });
+  const words = data?.status === "answered" ? (data.answer === data.quote ? data.quote! : data.answer!) : data?.status === "unknown" ? "I don't know. I couldn't find a page that says this." : "";
+  useEffect(() => {
+    if (!words || !aloud?.current) return;
+    aloud.current = false;
+    say(words, id);
+  }, [words]);
   return (
     <>
       <p className="asked">{question}</p>
@@ -148,6 +163,7 @@ function Answer({ id, question }: Asked) {
               <blockquote>“{data.quote}”</blockquote>
               <div className="row apart wrap small">
                 <a className="row" style={{ gap: 6 }} href={data.url} target="_blank" rel="noreferrer"><Icon name="link" /> {siteOf(data.url!)}</a>
+                {canSpeak && <button className="link small row" style={{ gap: 5 }} onClick={() => (speaking ? hush() : say(words, id))}><Icon name={speaking ? "mute" : "sound"} /> {speaking ? "Stop" : "Listen"}</button>}
                 <button className="link small" onClick={() => report.mutate({ id })}>Report wrong</button>
               </div>
             </div>

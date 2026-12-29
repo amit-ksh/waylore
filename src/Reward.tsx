@@ -5,17 +5,20 @@ import { animate, motion, useReducedMotion } from "motion/react";
 import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import { badgesOf, isWon } from "./badges";
-import { go, levelOf, reason, upload } from "./lib";
+import { go, isoDay, levelOf, reason, upload } from "./lib";
 import { useSession } from "./session";
 import type { TripData } from "./Trip";
-import { Icon, Pip, Toy } from "./ui";
+import { Icon, Pip, Toy, type ToyName } from "./ui";
 import { useHere } from "./world/location";
 
 const colours = ["#ff4f86", "#2f9bff", "#7a55f5", "#ff7a2f", "#10130f", "#ffffff"];
 
+export type Daily = { id: string; name: string; xp: number; toy: ToyName };
+
 /** The moment a quest is done. The numbers are the server's own. */
-export default function Reward({ gained, verified, before, had, quest, tripId, cityKey, onClose }: { gained: number; verified: boolean; before: number; had: string[]; quest: TripData["quests"][number]; tripId: Id<"trips">; cityKey: string; onClose: () => void }) {
+export default function Reward({ gained: quested, verified, before, had, dailies, streak, quest, tripId, cityKey, onClose }: { gained: number; verified: boolean; before: number; had: string[]; dailies: Daily[]; streak: number; quest: TripData["quests"][number]; tripId: Id<"trips">; cityKey: string; onClose: () => void }) {
   const session = useSession();
+  const gained = quested + dailies.reduce((n, d) => n + d.xp, 0);
   const here = useHere();
   const calm = useReducedMotion();
   const ref = useRef<HTMLDialogElement>(null);
@@ -39,7 +42,7 @@ export default function Reward({ gained, verified, before, had, quest, tripId, c
   const photo = useMutation({
     mutationFn: async (file: File) => {
       const photoId = (await upload(await uploadUrl({ ...session.auth, tripId }), file)) as Id<"_storage">;
-      return await checkIn({ ...session.auth, tripId, questId: quest._id, ...(here ?? {}), photoId });
+      return await checkIn({ ...session.auth, tripId, questId: quest._id, day: isoDay(), ...(here ?? {}), photoId });
     },
   });
 
@@ -60,15 +63,23 @@ export default function Reward({ gained, verified, before, had, quest, tripId, c
             <p className="small">Level {now.level}, {now.title}. {now.left} XP to the next.</p>
           </div>
         )}
+        {streak > 1 && gained > 0 && <p className="row mid"><Toy name="flame" size={30} /> {streak} days in a row</p>}
+        {(dailies.length > 0 || fresh.length > 0) && <div className="row wrap" style={{ justifyContent: "center", width: "min(100%, 520px)" }}>
+        {dailies.map((d) => (
+          <div key={d.id} className="row" style={{ gap: 12, background: "#fff", borderRadius: 22, padding: "8px 20px 8px 12px", textAlign: "left" }}>
+            <Toy name={d.toy} size={42} /><span><span className="small">Daily challenge, {d.xp} XP</span><br /><span className="mid">{d.name}</span></span>
+          </div>
+        ))}
         {fresh.map((b) => (
           <motion.div key={b.id} className="row" style={{ gap: 12, background: "#fff", borderRadius: 22, padding: "10px 20px 10px 12px", textAlign: "left" }} initial={calm ? false : { scale: 0 }} animate={{ scale: 1 }} transition={{ type: "spring", delay: calm ? 0 : 1.2, damping: 12 }}>
             <Toy name={b.toy} size={54} /><span><span className="small">New badge</span><br /><span className="mid" style={{ fontSize: 18 }}>{b.name}</span></span>
           </motion.div>
         ))}
+        </div>}
         <div className="stack" style={{ width: "min(100%, 360px)", gap: 12, marginTop: 6 }}>
           <button className="btn dark full" onClick={() => { ref.current?.close(); go(`/explore?city=${encodeURIComponent(cityKey)}`); }}>Find another quest</button>
           <label className="btn white full" style={{ cursor: "pointer" }}>
-            <Icon name={photo.isSuccess ? "check" : "camera"} /> {photo.isPending ? "Saving your photo" : photo.isSuccess ? "Photo saved" : "Add a photo"}
+            <Icon name={photo.isSuccess ? "check" : "camera"} /> {photo.isPending ? "Saving your photo" : photo.isSuccess ? `Photo saved${photo.data.dailies.length ? `, +${photo.data.dailies.reduce((n, d) => n + d.xp, 0)} XP` : ""}` : "Add a photo"}
             <input className="sr" type="file" accept="image/*" capture="environment" disabled={photo.isPending} onChange={(e) => e.target.files?.[0] && photo.mutate(e.target.files[0])} />
           </label>
           {photo.isError && <p className="error" role="alert">{reason(photo.error)}</p>}

@@ -1,5 +1,5 @@
 // Runs the end-to-end or browser tests against a real local backend, with stand-ins for the outside services.
-//   node tests/run.mjs e2e | ui
+//   node tests/run.mjs e2e | ui [walk | offline]
 // Starts what it needs, puts every setting back afterwards, and clears the local test data.
 import { execFileSync, spawn } from "node:child_process";
 import { startStub } from "./e2e/stub.mjs";
@@ -31,7 +31,8 @@ try {
     if (!(await run(["node_modules/vite/bin/vite.js", "build", "--outDir", "dist-test", "--logLevel", "warn"], { VITE_GUEST_ONLY: "1", VITE_SENTRY_DSN: "" }))) throw new Error("build failed");
     start(["node_modules/vite/bin/vite.js", "preview", "--outDir", "dist-test", "--port", "4173", "--strictPort", "--host", "127.0.0.1"]);
     await up("http://127.0.0.1:4173");
-    failed = !(await run(["tests/ui/walk.mjs"]));
+    // Two scripts that share nothing but the city, so they can run side by side.
+    failed = (await Promise.all((process.argv[3] ? [process.argv[3]] : ["walk", "offline"]).map((name) => run([`tests/ui/${name}.mjs`])))).includes(false);
   } else failed = !(await run(["node_modules/vitest/vitest.mjs", "run", "tests/e2e", "--testTimeout=60000", "--hookTimeout=60000"]));
   stub.close();
 } catch (e) {

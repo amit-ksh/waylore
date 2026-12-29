@@ -4,6 +4,7 @@ import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
 import { useConvexAuth } from "convex/react";
 import { useAuth } from "@workos-inc/authkit-react";
 import { api } from "../convex/_generated/api";
+import { forgetPerson, useKept, useOnline } from "./offline";
 
 export type Session = {
   /** Spread into every call that needs to know who is asking. */
@@ -41,10 +42,14 @@ function useProfile(auth: { guest?: string }, allowed: boolean, suggested: strin
   useEffect(() => {
     if (missing) mutate({ ...auth, name: suggested });
   }, [missing, mutate, auth.guest, suggested]);
+  // Without a connection the last known person is used, so a saved trip still opens.
+  const online = useOnline();
+  const kept = useKept("me", me.data ?? undefined, true);
+  const who = me.data ?? (online ? undefined : kept);
   return {
-    ready: allowed && Boolean(me.data),
-    name: me.data?.name ?? "",
-    points: me.data?.points ?? 0,
+    ready: Boolean(who) && (allowed || !online),
+    name: who?.name ?? "",
+    points: who?.points ?? 0,
     rename: (name: string) => mutate({ ...auth, name }),
   };
 }
@@ -66,7 +71,7 @@ export function WorkosSession({ children }: { children: ReactNode }) {
             sessionStorage.setItem("waylore-return", location.pathname + location.search);
           } catch {}
           void signIn();
-        }, signOut: () => signOut() }}>
+        }, signOut: () => { forgetPerson(); void signOut(); } }}>
       {children}
     </Context.Provider>
   );

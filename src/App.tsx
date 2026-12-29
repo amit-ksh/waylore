@@ -4,7 +4,9 @@ import { GuideProvider } from "./Guide";
 import Home from "./Home";
 import { followIfAllowed } from "./world/location";
 import { Panel } from "./Panel";
+import { Later } from "./Later";
 import { Says, ToastProvider } from "./ui";
+import { Beacon } from "./world/crew";
 
 // The map and each screen load when needed, so the first paint stays quick.
 const WorldMap = lazy(() => import("./world/WorldMap"));
@@ -53,6 +55,8 @@ export default function App({ connected }: { connected: boolean }) {
             <Home />
           )}
         </Suspense>
+        <Beacon />
+        <Later />
         {!travelling && <Dock page={page} />}
       </GuideProvider>
     </ToastProvider>

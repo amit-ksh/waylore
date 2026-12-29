@@ -4,6 +4,7 @@ import { api } from "../convex/_generated/api";
 import { Hud, Level } from "./Hud";
 import { datesText, go } from "./lib";
 import { Panel } from "./Panel";
+import { useKept, useSavedCities } from "./offline";
 import { useSession } from "./session";
 import { Logo, Photo, Ring, Says } from "./ui";
 import { useScene, type Pin } from "./world/scene";
@@ -12,7 +13,8 @@ const stage = (t: { roam: boolean; status: "planning" | "voting" | "active" }) =
 
 export default function Trips() {
   const session = useSession();
-  const { data } = useQuery(convexQuery(api.trips.mine, session.ready ? session.auth : "skip"));
+  const live = useQuery(convexQuery(api.trips.mine, session.ready ? session.auth : "skip")).data;
+  const data = useKept("trips", live, useSavedCities().length > 0);
   const pins = (data ?? []).flatMap((t): Pin[] => (t.lat === undefined || t.lng === undefined ? [] : [{ id: t._id, name: t.name, lat: t.lat, lng: t.lng, kind: "city", photo: t.photo, rank: 1 }]));
   useScene({ place: null, pins, onPick: (id) => go(`/trip/${id}`) }, [pins.map((p) => p.id).join()]);
   return (

@@ -93,6 +93,15 @@ float scene(vec3 p) {
   near(needle, n1.y > 0.0 ? RED : BLUE);
   near(ball(q - vec3(0.0, 0.0, 0.36), 0.085), SUN);
 #endif
+#ifdef TOY_flame
+  // a flame for a streak: a round belly drawn up to a curl
+  vec3 q = p - vec3(0.0, -0.42, 0.0);
+  q.x += 0.16 * sin(q.y * 2.6) * smoothstep(-0.2, 1.4, q.y);
+  float f = melt(drop(q, 0.62, 0.05, 1.42), drop(q - vec3(0.42, 0.02, 0.0), 0.30, 0.03, 0.78), 0.16);
+  near(f * 0.8, ORANGE);
+  vec3 i = q - vec3(-0.12, -0.12, 0.36);
+  near(drop(i, 0.36, 0.04, 0.72) * 0.8, SUN);
+#endif
 #ifdef TOY_suitcase
   near(box(p - vec3(0.0, -0.14, 0.0), vec3(0.72, 0.80, 0.36), 0.18), ORANGE);
   vec3 s = p - vec3(0.0, -0.14, 0.0); s.x = abs(s.x) - 0.36;

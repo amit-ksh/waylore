@@ -10,6 +10,7 @@ import { useGuideSubject } from "./Guide";
 import { Hud, Level, MapButtons } from "./Hud";
 import { datesText, go, reason, share } from "./lib";
 import { Panel, type Snap } from "./Panel";
+import { isSaved, useKept, useOnline } from "./offline";
 import { useSession } from "./session";
 import Plan from "./trip/Plan";
 import Quest from "./trip/Quest";
@@ -26,7 +27,11 @@ const tabs = { plan: ["Plan", Plan], quest: ["Quest", Quest], story: ["Story", S
 
 export default function Trip({ tripId, tab, going }: { tripId: string; tab: string; going: string }) {
   const session = useSession();
-  const { data, isPending } = useQuery(convexQuery(api.trips.get, session.ready ? { ...session.auth, tripId } : "skip"));
+  const { data: live, isPending } = useQuery(convexQuery(api.trips.get, session.ready ? { ...session.auth, tripId } : "skip"));
+  const online = useOnline();
+  const kept = useKept(`trip:${tripId}`, live ?? undefined, isSaved(live?.trip.cityKey));
+  // Online, only the server says who may see a trip.
+  const data = live ?? (online ? undefined : kept);
   if (session.ready && data) return <Open data={data} tripId={tripId as Id<"trips">} tab={tab} going={going} />;
   return <Shut wait={!session.ready ? "sign" : isPending ? "load" : ""} />;
 }

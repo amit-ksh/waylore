@@ -1,6 +1,8 @@
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
+import { visitsOf } from "./checkins";
+import { challengesOf, isDay, streakOf } from "./lib/daily";
 import { guest, viewer, viewerKey } from "./lib/viewer";
 
 export const me = query({
@@ -9,7 +11,19 @@ export const me = query({
     const user = await viewer(ctx, args.guest);
     if (!user) return null;
     const trips = await ctx.db.query("members").withIndex("by_user", (q) => q.eq("userId", user._id)).take(100);
-    return { name: user.name, points: trips.reduce((n, m) => n + m.points, 0) };
+    return { name: user.name, points: trips.reduce((n, m) => n + m.points, 0) + (user.bonus ?? 0) };
+  },
+});
+
+/** Today's challenges and the streak. The browser says which day it is, since a query may not read the clock. */
+export const today = query({
+  args: { guest, day: v.string() },
+  handler: async (ctx, args) => {
+    const user = await viewer(ctx, args.guest);
+    if (!user || !isDay(args.day)) return null;
+    const visits = await visitsOf(ctx, user._id);
+    const days = visits.map((x) => x.day);
+    return { streak: streakOf(days, args.day), playedToday: days.includes(args.day), challenges: challengesOf(args.day, visits) };
   },
 });
 

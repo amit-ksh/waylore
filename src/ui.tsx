@@ -35,6 +35,9 @@ const paths = {
   bicycle: "M5.5 18.5a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM18.5 18.5a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM5.5 15l4-7h5l4 7M9.5 8l3 7h-7M14.5 8l-1-2.5h2.5",
   drive: "M4 16.5V12l2-5.5h12l2 5.5v4.5zM4 12h16M6.5 16.5V19M17.5 16.5V19M7.5 14.3h.01M16.5 14.3h.01",
   passport: "M6 3h11a1.5 1.5 0 011.5 1.5v15A1.5 1.5 0 0117 21H6zM12.2 13a3 3 0 100-6 3 3 0 000 6zM9.5 17h5.5",
+  sound: "M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4 4 0 010 6M18 6.5a8 8 0 010 11",
+  mute: "M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5",
+  save: "M12 4v11M7.5 11L12 15.5l4.5-4.5M5 19.5h14",
   flag: "M6 21V4M6 5c4-2.5 7 2 12 0v8c-5 2-8-2.5-12 0",
   bolt: "M13 3L5.5 13.5H11L10 21l7.5-10.5H12z",
   up: "M6 14.5l6-6 6 6",
@@ -85,7 +88,7 @@ export const kindName: Record<Kind, string> = { sight: "Sight", food: "Food", ac
 /** What the quest asks of you. Said by us, so it promises nothing about the place. */
 export const deed: Record<Kind, string> = { sight: "Go and see it", food: "Taste something here", activity: "Give it a go", event: "Be there" };
 
-export type ToyName = Kind | "coin" | "flag" | "chest" | "compass" | "suitcase";
+export type ToyName = Kind | "coin" | "flag" | "chest" | "compass" | "suitcase" | "flame";
 export const Toy = ({ name, size = 40 }: { name: ToyName; size?: number }) => <img className="toy" src={`/toys/${name}.webp`} width={size} height={size} alt="" draggable={false} />;
 
 /** A real photograph, or the toy for its kind. Never a stand-in picture. */

@@ -27,6 +27,8 @@ export type Scene = {
   line?: number[];
   /** Set while travelling to a stop: the camera follows, and the check-in circle shows. */
   target?: { lat: number; lng: number };
+  /** Friends sharing where they are. */
+  crew?: { id: string; name: string; lat: number; lng: number }[];
 };
 
 type Inset = { left: number; bottom: number; top: number };

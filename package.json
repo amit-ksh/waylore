@@ -13,6 +13,12 @@
     "test:ui": "node tests/run.mjs ui"
   },
   "dependencies": {
+    "@capacitor-community/text-to-speech": "^9.0.1",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/browser": "^9.0.3",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/share": "^9.0.3",
     "@convex-dev/action-cache": "^0.3.2",
     "@convex-dev/rate-limiter": "^0.5.0",
     "@convex-dev/react-query": "^0.1.0",
@@ -29,6 +35,9 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/cli": "^9.2.1",
+    "@capacitor/ios": "^9.2.1",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

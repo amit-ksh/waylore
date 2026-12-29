@@ -19,7 +19,16 @@ export const stop = v.object({
 });
 
 export default defineSchema({
-  users: defineTable({ key: v.string(), name: v.string() }).index("by_key", ["key"]),
+  // bonus: XP from daily challenges, which belong to a person and not to a trip.
+  users: defineTable({ key: v.string(), name: v.string(), bonus: v.optional(v.number()) }).index("by_key", ["key"]),
+
+  // One row for each daily challenge finished, so none pays twice.
+  dailies: defineTable({ userId: v.id("users"), day: v.string(), challenge: v.string(), xp: v.number() }).index("by_user_day", ["userId", "day"]),
+
+  // Where someone is, only while they share it with one trip. Deleted when they stop or time runs out.
+  positions: defineTable({ tripId: v.id("trips"), userId: v.id("users"), lat: v.number(), lng: v.number(), seenAt: v.number(), until: v.number() })
+    .index("by_trip", ["tripId"])
+    .index("by_user", ["userId"]),
 
   cities: defineTable({
     key: v.string(),
@@ -117,6 +126,8 @@ export default defineSchema({
     method: v.union(v.literal("verified"), v.literal("visited")),
     points: v.number(),
     photoId: v.optional(v.id("_storage")),
+    // The calendar day where the traveller was.
+    day: v.optional(v.string()),
   })
     .index("by_trip", ["tripId"])
     .index("by_quest_user", ["questId", "userId"])

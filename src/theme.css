@@ -116,6 +116,11 @@ img { display: block; max-width: 100%; }
 .you img { position: relative; width: 62px; height: 62px; translate: 0 5px; animation: hop 1.3s ease-in-out infinite; }
 .you::before, .you::after { content: ""; position: absolute; left: 50%; bottom: -9px; width: 44px; height: 22px; margin-left: -22px; border-radius: 50%; background: rgb(16 19 15 / 0.22); }
 .you::after { background: none; border: 3px solid var(--ink); animation: ping 2.2s ease-out infinite; }
+.mate { display: grid; justify-items: center; pointer-events: none; }
+.mate span { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: var(--event-ink); border: 3px solid #fff; box-shadow: 0 5px 14px rgb(20 28 10 / 0.3); color: #fff; font-size: 17px; font-weight: 800; }
+.mate b { order: -1; margin-bottom: 4px; padding: 2px 9px; border-radius: 99px; background: var(--ink); color: #fff; font-size: 13px; white-space: nowrap; }
+.streak { display: flex; align-items: center; gap: 12px; }
+.streak strong { font-size: 24px; font-weight: 800; line-height: 1.1; }
 @keyframes hop { 50% { translate: 0 0; } }
 @keyframes ping { to { scale: 2.4; opacity: 0; } }
 

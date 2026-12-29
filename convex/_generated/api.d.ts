@@ -11,9 +11,11 @@
 import type * as check from "../check.js";
 import type * as checkins from "../checkins.js";
 import type * as cities from "../cities.js";
+import type * as crew from "../crew.js";
 import type * as external from "../external.js";
 import type * as guide from "../guide.js";
 import type * as lib_caches from "../lib/caches.js";
+import type * as lib_daily from "../lib/daily.js";
 import type * as lib_geo from "../lib/geo.js";
 import type * as lib_ideas from "../lib/ideas.js";
 import type * as lib_planner from "../lib/planner.js";
@@ -41,9 +43,11 @@ declare const fullApi: ApiFromModules<{
   check: typeof check;
   checkins: typeof checkins;
   cities: typeof cities;
+  crew: typeof crew;
   external: typeof external;
   guide: typeof guide;
   "lib/caches": typeof lib_caches;
+  "lib/daily": typeof lib_daily;
   "lib/geo": typeof lib_geo;
   "lib/ideas": typeof lib_ideas;
   "lib/planner": typeof lib_planner;

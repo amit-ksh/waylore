@@ -284,6 +284,8 @@ export const leave = mutation({
     const { tripId } = args;
     const mine = (row: { userId: Id<"users"> }) => whole || row.userId === user._id;
 
+    for (const p of await ctx.db.query("positions").withIndex("by_trip", (q) => q.eq("tripId", tripId)).take(30)) if (mine(p)) await ctx.db.delete("positions", p._id);
+
     for (const c of await ctx.db.query("checkins").withIndex("by_trip", (q) => q.eq("tripId", tripId)).take(1000)) {
       if (!mine(c)) continue;
       if (c.photoId) await ctx.storage.delete(c.photoId);

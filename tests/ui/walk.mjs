@@ -107,7 +107,12 @@ try {
   await look(a, "06-arrived-desktop");
   await button(a, /^Check in/).click();
   await a.getByRole("heading", { name: "Quest done!" }).waitFor();
-  await a.getByText("+40 XP").waitFor();
+  // 40 for the quest, and always "Finish a quest" or "See a sight" among the day's challenges in some mix.
+  await a.locator(".reward").getByText(/\+\d+ XP/).first().waitFor();
+  await a.waitForTimeout(2200);
+  const won = Number(/\+(\d+) XP/.exec(await a.locator(".reward").innerText())[1]);
+  const daily = (await a.locator(".reward").getByText(/Daily challenge, \d+ XP/).allInnerTexts()).reduce((n, t) => n + Number(/(\d+) XP/.exec(t)[1]), 0);
+  if (won !== 40 + daily) problems.add(`the reward says ${won} XP, but 40 and ${daily} make ${40 + daily}`);
   await a.getByText("On the spot").waitFor();
   await a.locator("input[type=file]").setInputFiles({ name: "view.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWpVHQAAAABJRU5ErkJggg==", "base64") });
   await a.getByText("Photo saved").waitFor();
@@ -201,10 +206,22 @@ try {
   await b.waitForTimeout(2000);
   await look(b, "18-on-the-way-phone");
   await button(b, /Check in from here/).click();
-  await b.getByText("+30 XP").waitFor();
+  await b.locator(".reward").getByText(/\+\d+ XP/).first().waitFor();
   await look(b, "19-reward-phone");
   await button(b, "Open the quest log").click();
   await b.getByText("1 of ").waitFor();
+
+  step("the crew on the map, only when they choose");
+  if (await a.locator(".mate").count()) problems.add("Ben is on the map before sharing");
+  await button(b, "Show more").click();
+  await button(b, "Share", true).click();
+  await b.getByRole("heading", { name: "Your crew can see you" }).waitFor();
+  await a.locator('.mate[aria-label="Ben is here"]').waitFor({ state: "attached" });
+  await a.getByText("Ben is on the map").waitFor();
+  await look(b, "19b-sharing-phone");
+  await look(a, "19c-crew-desktop");
+  await button(b, "Stop", true).click();
+  await a.locator(".mate").waitFor({ state: "detached" });
 
   step("Pip answers from any screen");
   await button(a, "Ask Pip").click();
@@ -213,6 +230,7 @@ try {
   await a.getByLabel("Question").fill("When was the palace built?");
   await button(a, "Ask", true).last().click();
   await a.getByText("It was completed in 1887.").waitFor();
+  await button(a, "Listen").waitFor();
   await a.getByLabel("Question").fill("Where is the unicorn?");
   await button(a, "Ask", true).last().click();
   await a.getByText("I don't know.").waitFor();
@@ -246,7 +264,9 @@ try {
   await b.locator(".quest").first().waitFor();
   await look(b, "27-log-phone");
   await button(b, "Passport", true).click();
-  await b.getByText("Level 1, Newcomer").waitFor();
+  await b.getByText(/^Level \d, /).waitFor();
+  await b.getByText("1 day in a row").waitFor();
+  await b.getByRole("heading", { name: "Today's challenges" }).waitFor();
   await b.getByRole("heading", { name: "City stamps" }).waitFor();
   await look(b, "28-passport-phone");
   await a.goto(`${BASE}/me`);

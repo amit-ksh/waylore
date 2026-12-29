@@ -21,7 +21,7 @@ const toys = {
   "pip-walk": pose({ ARM_L: "vec3(-0.66, -0.58, 0.40)", ARM_R: "vec3(0.80, -0.22, 0.24)", LEAN: "-0.07", STRIDE: "0.17", HOLD: 2 }),
   "pip-sleep": pose({ LEAN: "0.13", FACE: 2, MOUTH: 2 }),
   "pip-oops": pose({ ARM_L: "vec3(-0.30, -0.22, 0.88)", LEAN: "0.05", LOOK: "vec2(-0.02, -0.02)", MOUTH: 3 }),
-  ...Object.fromEntries(["sight", "food", "activity", "event", "coin", "flag", "chest", "compass", "suitcase"].map((n) => [n, `#define TOY_${n}\n${things}`])),
+  ...Object.fromEntries(["sight", "food", "activity", "event", "coin", "flag", "chest", "compass", "suitcase", "flame"].map((n) => [n, `#define TOY_${n}\n${things}`])),
 };
 
 const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(toys);
