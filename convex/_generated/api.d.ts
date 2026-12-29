@@ -8,6 +8,7 @@
  * @module
  */
 
+import type * as check from "../check.js";
 import type * as checkins from "../checkins.js";
 import type * as cities from "../cities.js";
 import type * as external from "../external.js";
@@ -36,6 +37,7 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  check: typeof check;
   checkins: typeof checkins;
   cities: typeof cities;
   external: typeof external;

@@ -23,6 +23,12 @@ npx convex env set ASSEMBLYAI_API_KEY ...  # voice
 npx convex env set SENTRY_DSN ...          # optional
 ```
 
+Then check them with one small real request each (about 7 Firecrawl credits):
+
+```bash
+npx convex run check:services
+```
+
 | Without | What happens |
 |---|---|
 | Geoapify | No city loads; the screen names the missing key |
