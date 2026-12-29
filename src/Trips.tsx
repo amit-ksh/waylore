@@ -1,55 +1,58 @@
 import { useQuery } from "@tanstack/react-query";
 import { convexQuery } from "@convex-dev/react-query";
 import { api } from "../convex/_generated/api";
+import { Hud, Level } from "./Hud";
 import { datesText, go } from "./lib";
+import { Panel } from "./Panel";
 import { useSession } from "./session";
-import { Photo } from "./ui";
+import { Logo, Photo, Ring, Says } from "./ui";
+import { useScene, type Pin } from "./world/scene";
 
-export const stage = { planning: "Planning", voting: "Voting", active: "On the quest" } as const;
+const stage = (t: { roam: boolean; status: "planning" | "voting" | "active" }) => (t.roam ? "Free roam" : { planning: "Planning", voting: "Voting", active: "On the quest" }[t.status]);
 
 export default function Trips() {
   const session = useSession();
   const { data } = useQuery(convexQuery(api.trips.mine, session.ready ? session.auth : "skip"));
+  const pins = (data ?? []).flatMap((t): Pin[] => (t.lat === undefined || t.lng === undefined ? [] : [{ id: t._id, name: t.name, lat: t.lat, lng: t.lng, kind: "city", photo: t.photo, rank: 1 }]));
+  useScene({ place: null, pins, onPick: (id) => go(`/trip/${id}`) }, [pins.map((p) => p.id).join()]);
   return (
-    <main className="page stack wide" style={{ paddingTop: 28 }}>
-      <h1>Your trips</h1>
-      {!session.ready ? (
-        <SignInCard text="Sign in to see your trips." />
-      ) : !data ? (
-        <div className="shots" aria-hidden="true"><div className="waiting shot" /><div className="waiting shot" /></div>
-      ) : data.length === 0 ? (
-        <section className="photo cover short on-photo" style={{ borderRadius: "var(--r-l)", margin: 0, justifyContent: "flex-end" }}>
-          <Photo photo={undefined} />
+    <>
+      <Hud><div className="row apart"><Logo /><Level /></div></Hud>
+      <Panel label="Quest log" fit head={<h1>Quest log</h1>}>
+        {!session.ready ? (
+          <SignInCard text="Sign in and your quests follow you to every device." />
+        ) : !data ? (
+          <div className="stack" aria-hidden="true"><div className="waiting" style={{ height: 118 }} /><div className="waiting" style={{ height: 118 }} /></div>
+        ) : data.length === 0 ? (
           <div className="stack">
-            <h2 style={{ fontSize: 28 }}>No trips yet</h2>
-            <p>Find a city, add a place you like, and your first trip starts there.</p>
-            <button className="btn" style={{ justifySelf: "start" }} onClick={() => go("/explore")}>Find a city</button>
+            <Says pose="sleep">Nothing here yet. Start a side quest anywhere on the map and I'll keep track of it.</Says>
+            <button className="btn" onClick={() => go("/")}>Find a city</button>
           </div>
-        </section>
-      ) : (
-        <ul className="shots">
-          {data.map((t) => (
-            <li key={t._id} className="photo shot on-photo">
-              <Photo photo={t.photo} />
-              <button className="open" onClick={() => go(`/trip/${t._id}`)}>
-                <h2>{t.name}</h2>
-                <small>{datesText(t.startDate, t.endDate)}</small>
-              </button>
-              <span className={`pill ${t.status === "planning" ? "glass" : "sun"}`}>{stage[t.status]}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </main>
+        ) : (
+          <ul className="stack" style={{ gap: 10 }}>
+            {data.map((t) => (
+              <li key={t._id} className="quest">
+                <span className="pic"><Photo photo={t.photo} kind="flag" /></span>
+                <button className="open" onClick={() => go(`/trip/${t._id}`)}>
+                  <h2 style={{ fontSize: 18 }}>{t.name}</h2>
+                  <span className="small quiet">{t.roam ? stage(t) : `${stage(t)}, ${datesText(t.startDate, t.endDate)}`}</span>
+                </button>
+                <span style={{ alignSelf: "center", marginRight: 14 }}><Ring value={t.quests ? t.done / t.quests : 0} size={54}><strong style={{ fontSize: 14 }}>{t.done}/{t.quests}</strong></Ring></span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
+    </>
   );
 }
 
 export function SignInCard({ text }: { text: string }) {
   const session = useSession();
   return session.workos ? (
-    <div className="card stack">
-      <p>{text}</p>
-      <button className="btn" style={{ justifySelf: "start" }} onClick={session.signIn}>Sign in</button>
+    <div className="stack">
+      <Says pose="wave">{text}</Says>
+      <button className="btn full" onClick={session.signIn}>Sign in</button>
     </div>
   ) : (
     <div className="waiting" style={{ height: 120 }} />

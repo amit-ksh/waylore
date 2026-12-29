@@ -7,7 +7,7 @@ import type { Id } from "../convex/_generated/dataModel";
 import CitySearch from "./CitySearch";
 import { reason, siteOf, upload, useRecorder } from "./lib";
 import { useSession } from "./session";
-import { Icon, Sheet } from "./ui";
+import { Icon, Says, Sheet } from "./ui";
 
 type Subject = { cityKey: string; cityName: string; enabled: boolean; names: string[] };
 type Asked = { id: Id<"answers">; question: string; cityKey: string };
@@ -37,14 +37,14 @@ export function GuideProvider({ children }: { children: ReactNode }) {
   return (
     <Context.Provider value={value}>
       {children}
-      <Sheet open={open} onClose={() => setOpen(false)} title={subject ? `Ask about ${subject.cityName}` : "Ask the guide"}>
+      <Sheet open={open} onClose={() => setOpen(false)} title={subject ? `Ask Pip about ${subject.cityName}` : "Ask Pip"}>
         {!subject ? (
           <>
-            <p className="quiet">Which city do you want to ask about?</p>
-            <CitySearch flat onDone={() => setOpen(false)} />
+            <Says pose="wave">Which city are you curious about? Take me there first.</Says>
+            <CitySearch onDone={() => setOpen(false)} />
           </>
         ) : !subject.enabled ? (
-          <p className="quiet">The guide searches the web for its answers, and that is switched off for {subject.cityName}. It covers two cities for now.</p>
+          <Says pose="oops">I look answers up on the web, and I do that for two cities for now. {subject.cityName} is not one of them.</Says>
         ) : (
           <Conversation subject={subject} first={first} asked={asked.filter((a) => a.cityKey === subject.cityKey)} onAsked={(a) => setAsked((all) => [...all.filter((x) => x.id !== a.id), a])} />
         )}
@@ -95,17 +95,17 @@ function Conversation({ subject, first, asked, onAsked }: { subject: Subject; fi
     <>
       {asked.length === 0 && !ask.isPending && (
         <>
-          <p className="quiet">Every answer shows the sentence it came from. No source, no answer.</p>
+          <Says pose="wave">Ask me anything about {subject.cityName}. I always show the sentence I found, and if I can't find one, I'll say so.</Says>
           {session.ready && (
             <div style={{ textAlign: "center" }}>
               <button type="button" className={`talk ${mic.recording ? "live" : ""}`} onClick={mic.toggle} disabled={speak.isPending} aria-label={mic.recording ? "Stop recording" : "Ask by voice"}>
                 <Icon name="mic" />
               </button>
-              <p className="quiet" aria-live="polite">{mic.recording ? "Listening. Tap when you are done." : speak.isPending ? "Writing down what you said" : "Tap and ask out loud"}</p>
+              <p className="mid" aria-live="polite">{mic.recording ? "Listening. Tap when you are done." : speak.isPending ? "Writing down what you said" : "Tap and ask out loud"}</p>
             </div>
           )}
           <div className="row wrap">
-            {ideas.map((q) => <button key={q} className="pill" style={{ whiteSpace: "normal", background: "var(--card-2)" }} onClick={() => send(q)}>{q}</button>)}
+            {ideas.map((q) => <button key={q} className="pill" style={{ whiteSpace: "normal", padding: "8px 16px" }} onClick={() => send(q)}>{q}</button>)}
           </div>
         </>
       )}
@@ -120,12 +120,12 @@ function Conversation({ subject, first, asked, onAsked }: { subject: Subject; fi
           send(text);
         }}
       >
-        <span className="field flat">
+        <span className="field">
           <input aria-label="Question" placeholder="Type a question" maxLength={200} value={text} onChange={(e) => setText(e.target.value)} enterKeyHint="send" />
           {session.ready && asked.length > 0 && !text && (
-            <button type="button" className={`round ${mic.recording ? "sun" : ""}`} onClick={mic.toggle} disabled={speak.isPending} aria-label={mic.recording ? "Stop recording" : "Ask by voice"}><Icon name="mic" /></button>
+            <button type="button" className={`round ${mic.recording ? "dark" : ""}`} onClick={mic.toggle} disabled={speak.isPending} aria-label={mic.recording ? "Stop recording" : "Ask by voice"}><Icon name="mic" /></button>
           )}
-          <button className="round green" aria-label="Ask" disabled={!text.trim() || ask.isPending}><Icon name="send" /></button>
+          <button className="round lime" aria-label="Ask" disabled={!text.trim() || ask.isPending}><Icon name="send" /></button>
         </span>
       </form>
     </>
@@ -140,10 +140,10 @@ function Answer({ id, question }: Asked) {
       <p className="asked">{question}</p>
       <div aria-live="polite" className="stack">
         {!data || data.status === "pending" ? (
-          <div className="waiting" style={{ padding: 18 }}><p className="quiet dots">Searching the web. This can take 20 seconds</p></div>
+          <Says pose="search" busy>Reading up on it. This can take 20 seconds.</Says>
         ) : data.status === "answered" ? (
           <motion.div className="stack" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
-            <p style={{ fontSize: 17 }}>{data.answer === data.quote ? "Here is what the source says:" : data.answer}</p>
+            <Says>{data.answer === data.quote ? "Here is what the page says:" : data.answer}</Says>
             <div className="quote">
               <blockquote>“{data.quote}”</blockquote>
               <div className="row apart wrap small">
@@ -153,9 +153,9 @@ function Answer({ id, question }: Asked) {
             </div>
           </motion.div>
         ) : data.status === "unknown" ? (
-          <p>I don't know. I couldn't find a page that says this.</p>
+          <Says pose="oops">I don't know. I couldn't find a page that says this.</Says>
         ) : (
-          <p className="error">The search failed. Ask again in a moment.</p>
+          <Says pose="oops">The search failed. Ask me again in a moment.</Says>
         )}
       </div>
     </>

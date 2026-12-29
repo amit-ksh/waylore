@@ -28,6 +28,20 @@ const paths = {
   more: "M6 12h.01M12 12h.01M18 12h.01",
   route: "M6 19a2 2 0 100-4 2 2 0 000 4zM18 9a2 2 0 100-4 2 2 0 000 4zM8 17h7a3.5 3.5 0 000-7H9a3.5 3.5 0 010-7h7",
   send: "M5 12h14M13 6l6 6-6 6",
+  globe: "M12 21a9 9 0 100-18 9 9 0 000 18zM3.5 9.5h17M3.5 14.5h17M12 3c-5 5.5-5 12.5 0 18M12 3c5 5.5 5 12.5 0 18",
+  cube: "M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5",
+  target: "M12 19a7 7 0 100-14 7 7 0 000 14zM12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4M12 13.2a1.2 1.2 0 100-2.4 1.2 1.2 0 000 2.4z",
+  walk: "M13 5.5a1.7 1.7 0 100-3.4 1.7 1.7 0 000 3.4zM9.5 21l2-6-2.5-3 1.5-5 3 .5 1.5 3 3 1.2M11.5 15l3 2 1 4M7 12l1.5-3.5",
+  bicycle: "M5.5 18.5a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM18.5 18.5a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM5.5 15l4-7h5l4 7M9.5 8l3 7h-7M14.5 8l-1-2.5h2.5",
+  drive: "M4 16.5V12l2-5.5h12l2 5.5v4.5zM4 12h16M6.5 16.5V19M17.5 16.5V19M7.5 14.3h.01M16.5 14.3h.01",
+  passport: "M6 3h11a1.5 1.5 0 011.5 1.5v15A1.5 1.5 0 0117 21H6zM12.2 13a3 3 0 100-6 3 3 0 000 6zM9.5 17h5.5",
+  flag: "M6 21V4M6 5c4-2.5 7 2 12 0v8c-5 2-8-2.5-12 0",
+  bolt: "M13 3L5.5 13.5H11L10 21l7.5-10.5H12z",
+  up: "M6 14.5l6-6 6 6",
+  down: "M6 9.5l6 6 6-6",
+  turnLeft: "M19 19v-6a4 4 0 00-4-4H5M9 5L5 9l4 4",
+  turnRight: "M5 19v-6a4 4 0 014-4h10M15 5l4 4-4 4",
+  ahead: "M12 20V4M6 10l6-6 6 6",
 } as const;
 export type IconName = keyof typeof paths;
 
@@ -45,36 +59,40 @@ export function Round({ icon, label, tone = "", full, ...rest }: { icon: IconNam
   );
 }
 
+/** The name, with Pip standing in for the o. */
 export const Logo = () => (
-  <span className="row mid" style={{ gap: 8, fontSize: 19, letterSpacing: "-0.03em" }}>
-    <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true">
-      <path d="M16 31s11-9.5 11-18A11 11 0 105 13c0 8.5 11 18 11 18z" fill="#2f7a50" />
-      <path d="M8 17l5-7 3 4 3-5 5 8z" fill="#fff" />
-      <circle cx="21.5" cy="8" r="2.3" fill="#fbd437" />
+  <span className="logo" role="img" aria-label="Waylore">
+    wayl
+    <svg viewBox="8 0 48 64" aria-hidden="true">
+    <path d="M32 17V9" stroke="#3fa526" strokeWidth="3" strokeLinecap="round"/>
+    <path d="M32 11c-1-6-6-9-12-8 0 6 5 9 12 8zM32 9c1-6 6-8 12-7 0 6-5 9-12 7z" fill="#3fa526"/>
+    <path d="M32 63c-1.8 0-3-1-4.2-2.7C22.5 53 10.5 46.5 10.5 35.5a21.5 21.5 0 0143 0c0 11-12 17.5-17.3 24.8C35 62 33.8 63 32 63z" fill="#ffd43b"/>
+    <ellipse cx="24.5" cy="34" rx="3" ry="4" fill="#10130f"/>
+    <ellipse cx="39.5" cy="34" rx="3" ry="4" fill="#10130f"/>
+    <path d="M26 42c3 4.4 9 4.4 12 0" fill="none" stroke="#10130f" strokeWidth="3.2" strokeLinecap="round"/>
     </svg>
-    waylore
+    re
   </span>
-);
-
-/** Contour lines: the backdrop wherever there is no photograph. */
-export const Contours = () => (
-  <svg className="contours" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    {[1, 0.82, 0.66, 0.5, 0.36, 0.22].map((s) => (
-      <path key={s} vectorEffect="non-scaling-stroke" transform={`translate(${250 - 250 * s} ${140 - 140 * s}) scale(${s})`} d="M-60 160C-40 20 80-60 210-40S470 20 480 150 400 360 250 350 -80 300-60 160z" />
-    ))}
-    {[1, 0.7, 0.42].map((s) => (
-      <path key={`b${s}`} vectorEffect="non-scaling-stroke" transform={`translate(${60 - 60 * s} ${260 - 260 * s}) scale(${s})`} d="M-40 260C-30 190 40 170 90 200s70 100 10 130-150 0-140-70z" />
-    ))}
-  </svg>
 );
 
 export type Picture = { url: string; credit: string } | undefined;
 
-/** A real photograph, or contour lines when there is none. Never a stand-in picture. */
-export function Photo({ photo, big, eager }: { photo: Picture; big?: boolean; eager?: boolean }) {
+/** Wikimedia keeps ready-made sizes, so small pins do not fetch large pictures. */
+export const thumb = (url: string, size = 250) => url.replace("/960px-", `/${size}px-`);
+
+export type Kind = Doc<"places">["kind"];
+export const kindName: Record<Kind, string> = { sight: "Sight", food: "Food", activity: "Activity", event: "Event" };
+/** What the quest asks of you. Said by us, so it promises nothing about the place. */
+export const deed: Record<Kind, string> = { sight: "Go and see it", food: "Taste something here", activity: "Give it a go", event: "Be there" };
+
+export type ToyName = Kind | "coin" | "flag" | "chest" | "compass" | "suitcase";
+export const Toy = ({ name, size = 40 }: { name: ToyName; size?: number }) => <img className="toy" src={`/toys/${name}.webp`} width={size} height={size} alt="" draggable={false} />;
+
+/** A real photograph, or the toy for its kind. Never a stand-in picture. */
+export function Photo({ photo, kind = "sight", big, eager }: { photo: Picture; kind?: ToyName; big?: boolean; eager?: boolean }) {
   const [broken, setBroken] = useState(false);
-  if (!photo || broken) return <Contours />;
-  return <img src={big ? photo.url : photo.url.replace("/960px-", "/500px-")} alt="" loading={eager ? "eager" : "lazy"} decoding="async" onError={() => setBroken(true)} />;
+  if (!photo || broken) return <span className={`nophoto ${kind}`}><Toy name={kind} size={96} /></span>;
+  return <img className="shot-img" src={big ? photo.url : thumb(photo.url, 500)} alt="" loading={eager ? "eager" : "lazy"} decoding="async" onError={() => setBroken(true)} />;
 }
 
 export const Credit = ({ photo }: { photo: Picture }) =>
@@ -84,15 +102,35 @@ export const Credit = ({ photo }: { photo: Picture }) =>
     </a>
   ) : null;
 
-export type Kind = Doc<"places">["kind"];
-export const kindName: Record<Kind, string> = { sight: "Sight", food: "Food", activity: "Activity", event: "Event" };
+export const Tile = ({ kind, photo, size = 48 }: { kind: Kind; photo?: Picture; size?: number }) => {
+  const [broken, setBroken] = useState(false);
+  return (
+    <span className={`tile ${kind}`} style={{ width: size, height: size }}>
+      {photo && !broken ? <img src={thumb(photo.url)} alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} /> : <Toy name={kind} size={size * 0.72} />}
+    </span>
+  );
+};
 
-export const Tile = ({ kind, photo }: { kind: Kind; photo?: Picture }) => (
-  <span className={`tile ${kind}`}>{photo ? <Photo photo={photo} /> : <Icon name={kind} />}</span>
+export type Pose = "" | "wave" | "cheer" | "think" | "search" | "walk" | "sleep" | "oops";
+/** Pip, the map pin who came to life. Decoration only: the words beside Pip carry the meaning. */
+export const Pip = ({ pose = "", size = 120, busy }: { pose?: Pose; size?: number; busy?: boolean }) => (
+  <img className={`pip ${busy ? "busy" : ""}`} src={`/toys/pip${pose ? `-${pose}` : ""}.webp`} width={size} height={size} alt="" draggable={false} />
 );
 
-export const Faces = ({ names, ground }: { names: string[]; ground?: string }) => (
-  <span className="faces" style={ground ? ({ "--faces": ground } as React.CSSProperties) : undefined} role="img" aria-label={names.join(", ")}>
+/** Pip says something: a welcome, a wait, an apology. */
+export const Says = ({ pose, busy, children }: { pose?: Pose; busy?: boolean; children: ReactNode }) => (
+  <div className="says">
+    <Pip pose={pose} size={92} busy={busy} />
+    <div className="bubble">{children}</div>
+  </div>
+);
+
+export const Xp = ({ n, tone = "" }: { n: number; tone?: string }) => (
+  <span className={`xp ${tone}`}><Toy name="coin" size={18} /> {n} XP</span>
+);
+
+export const Faces = ({ names }: { names: string[] }) => (
+  <span className="faces" role="img" aria-label={names.join(", ")}>
     {names.slice(0, 5).map((n, i) => (
       <span key={i} className="face">{n.slice(0, 1).toUpperCase()}</span>
     ))}

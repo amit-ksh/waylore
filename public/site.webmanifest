@@ -1,10 +1,10 @@
 {
   "name": "Waylore",
   "short_name": "Waylore",
-  "description": "Plan together, then play the city.",
+  "description": "A map that turns any city into side quests.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#e8ebe6",
-  "theme_color": "#cdd8cf",
-  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+  "background_color": "#e9fb9c",
+  "theme_color": "#d7f64a",
+  "icons": [{ "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }, { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }, { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
 }

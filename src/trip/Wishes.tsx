@@ -66,27 +66,27 @@ function Form({ data, tripId, onDone }: { data: TripData; tripId: Id<"trips">; o
         What do you love?
         <div className="row wrap" style={{ gap: 8 }}>
           {[...new Set([...common, ...interests])].map((i) => (
-            <button type="button" key={i} className="pill" style={{ background: interests.includes(i) ? undefined : "var(--card-2)" }} aria-pressed={interests.includes(i)} onClick={() => toggle(i)}>{i}</button>
+            <button type="button" key={i} className="pill" aria-pressed={interests.includes(i)} onClick={() => toggle(i)}>{i}</button>
           ))}
         </div>
-        <span className="field flat">
+        <span className="field">
           <input aria-label="Something else you love" placeholder="Something else" value={own} maxLength={40} onChange={(e) => setOwn(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (own.trim()) toggle(own.trim().toLowerCase()); setOwn(""); } }} />
-          <button type="button" className="btn small" disabled={!own.trim()} onClick={() => { toggle(own.trim().toLowerCase()); setOwn(""); }}>Add</button>
+          <button type="button" className="round lime" aria-label="Add" disabled={!own.trim()} onClick={() => { toggle(own.trim().toLowerCase()); setOwn(""); }}><Icon name="plus" /></button>
         </span>
       </div>
 
       <div className="label" role="group" aria-label="Pace">
         How busy?
-        <div className="segments" style={{ background: "var(--card-2)", boxShadow: "none" }}>
-          {(["easy", "full"] as const).map((p) => <button type="button" key={p} aria-current={pace === p ? "page" : undefined} aria-pressed={pace === p} onClick={() => setPace(p)}>{p === "easy" ? "3 stops a day" : "5 stops a day"}</button>)}
+        <div className="segments">
+          {(["easy", "full"] as const).map((p) => <button type="button" key={p} aria-pressed={pace === p} onClick={() => setPace(p)}>{p === "easy" ? "3 stops a day" : "5 stops a day"}</button>)}
         </div>
       </div>
 
-      <label className="label">Food needs<span className="field flat"><input value={food} maxLength={120} placeholder="Vegetarian, no nuts" onChange={(e) => setFood(e.target.value)} /></span></label>
+      <label className="label">Food needs<span className="field"><input value={food} maxLength={120} placeholder="Vegetarian, no nuts" onChange={(e) => setFood(e.target.value)} /></span></label>
 
       <label className="label">
         <span className="row" style={{ gap: 6 }}><Icon name="lock" /> Daily budget, only you see it</span>
-        <span className="field flat">
+        <span className="field">
           {symbol && <span className="mid">{symbol}</span>}
           <input type="number" min="1" inputMode="numeric" value={limit} onChange={(e) => setLimit(e.target.value)} placeholder="Optional" />
         </span>

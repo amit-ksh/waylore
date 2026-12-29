@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from "react";
+import { Says } from "./ui";
 
 const dsn = import.meta.env.VITE_SENTRY_DSN as string | undefined;
 // Loaded on its own, so error reporting never delays the first screen.
@@ -21,11 +22,11 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { broken: 
   render() {
     if (!this.state.broken) return this.props.children;
     return (
-      <main className="page">
-        <div className="card stack" style={{ marginTop: 40 }}>
-          <h1 style={{ fontSize: 24 }}>Something broke</h1>
-          <p className="quiet">Your trips are safe. Reload the page to carry on.</p>
-          <button className="btn" style={{ justifySelf: "start" }} onClick={() => location.reload()}>Reload</button>
+      <main className="panel fit low" style={{ padding: 20 }}>
+        <div className="stack">
+          <h1>Something broke</h1>
+          <Says pose="oops">Your quests are safe. Reload the page to carry on.</Says>
+          <button className="btn full" onClick={() => location.reload()}>Reload</button>
         </div>
       </main>
     );

@@ -1,200 +1,143 @@
-import { lazy, Suspense, useRef, useState } from "react";
+import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useConvexMutation } from "@convex-dev/react-query";
-import { AnimatePresence, motion } from "motion/react";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { metres } from "../../convex/lib/geo";
-import { useGuide } from "../Guide";
-import { away, dayText, go, locate, rankOf, reason, siteOf, upload, type Position } from "../lib";
+import { WORTH, away, dayText, go, reason } from "../lib";
+import { Panel } from "../Panel";
+import { PlaceBody, PlaceHead } from "../Place";
 import { useSession } from "../session";
 import type { TabProps, TripData } from "../Trip";
-import { Credit, Icon, Photo, Ring, Tile, useToast } from "../ui";
+import { Icon, Photo, Ring, Says, Tile, Xp, useToast } from "../ui";
+import { useHere } from "../world/location";
+import { useRoute } from "../world/route";
+import { useScene } from "../world/scene";
+import { inOrder, mine, pinsKey, pinsOf, placeOf } from "./scene";
 
-const RouteMap = lazy(() => import("./RouteMap"));
 type Stop = TripData["quests"][number];
-const worth = { main: 100, side: 40 };
-const mine = (q: Stop) => q.checkins.find((c) => c.yours);
 
-export default function Quest({ data, tripId }: TabProps) {
+export default function Quest({ data, tripId, frame, setSnap, pickDates }: TabProps) {
   const session = useSession();
+  const toast = useToast();
+  const here = useHere();
   const [picked, setPicked] = useState<Id<"quests">>();
-  const [you, setYou] = useState<Position | null>(null);
-  const card = useRef<HTMLDivElement>(null);
-
-  // Main quest first, then side quests, each in day order.
-  const quests = [...data.quests].sort((a, b) => a.type.localeCompare(b.type) || a.day - b.day || a.order - b.order);
-  const current = quests.find((q) => q._id === picked) ?? quests.find((q) => !mine(q)) ?? quests[0];
-  const done = quests.filter(mine).length;
-  const rank = rankOf(session.points);
-
-  if (!current)
-    return (
-      <div className="card stack">
-        <h2>No stops yet</h2>
-        <p className="quiet">Lock in a plan, or add places yourself, and they become your quest.</p>
-        <button className="btn" style={{ justifySelf: "start" }} onClick={() => go(`/explore?city=${encodeURIComponent(data.trip.cityKey)}`)}>Add places</button>
-      </div>
-    );
-
-  const choose = (id: Id<"quests">) => {
-    setPicked(id);
-    // On a phone the card sits above the list, so bring it into view.
-    if (innerWidth < 900) card.current?.scrollIntoView({ block: "start", behavior: "smooth" });
-  };
+  const [low, setLow] = useState<"peek" | "half" | "full">("half");
+  const quests = inOrder(data);
   const main = quests.filter((q) => q.type === "main");
   const side = quests.filter((q) => q.type === "side");
-  const days = [...new Set(main.map((q) => q.day))];
+  const next = quests.find((q) => !mine(q));
+  const open = quests.find((q) => q._id === picked);
+  const day = (open?.type === "main" ? open : main.find((q) => !mine(q)))?.day ?? main[0]?.day;
+  const today = main.filter((q) => q.day === day && q.stop.lat !== undefined);
+  // The day's stops, joined along real streets.
+  const { data: route } = useRoute(today.map((q) => ({ lat: q.stop.lat!, lng: q.stop.lng! })), "walk");
+  const { data: drive } = useRoute(route === null ? today.map((q) => ({ lat: q.stop.lat!, lng: q.stop.lng! })) : [], "drive");
+  const line = (route ?? drive)?.line;
 
-  return (
-    <div className="two">
-      <div className="stack pinned now" ref={card}>
-        <Current key={current._id} quest={current} data={data} tripId={tripId} you={you} onPosition={setYou} onDone={() => setPicked(current._id)} />
-      </div>
-      <div className="stack" style={{ gap: 22 }}>
-        <section className="card row" style={{ gap: 18 }}>
-          <Ring value={done / quests.length} size={92}><strong>{done}</strong><span className="small quiet">of {quests.length}</span></Ring>
-          <div className="grow">
-            <h2>{done === quests.length ? "Quest complete" : `${data.me.points} points`}</h2>
-            <p className="quiet">{rank.name}{rank.next ? `. ${rank.next.left} to ${rank.next.name}` : ""}</p>
-          </div>
-        </section>
-        <Suspense fallback={<div className="waiting map" />}>
-          <RouteMap quests={quests} you={you} selected={current._id} onSelect={choose} onYou={setYou} />
-        </Suspense>
-        {days.map((d) => (
-          <section key={d}>
-            <div className="section-head"><h2>{dayText(data.trip.startDate, d)}</h2></div>
-            <List quests={main.filter((q) => q.day === d)} number={(q) => main.indexOf(q) + 1} current={current._id} you={you} onPick={choose} />
-          </section>
-        ))}
-        {side.length > 0 && (
-          <section>
-            <div className="section-head"><h2>Side quests</h2><span className="small quiet">Take them or skip them</span></div>
-            <List quests={side} current={current._id} you={you} onPick={choose} />
-          </section>
-        )}
-      </div>
-    </div>
-  );
-}
+  const pick = (id: string) => {
+    setPicked(id as Id<"quests">);
+    setLow("half");
+  };
+  const pins = pinsOf(quests);
+  useScene({ place: placeOf(data), pins, selected: picked, onPick: pick, line }, [pinsKey(pins), picked, line, data.city.lat]);
 
-function List({ quests, number, current, you, onPick }: { quests: Stop[]; number?: (q: Stop) => number; current: string; you: Position | null; onPick: (id: Id<"quests">) => void }) {
-  return (
+  const gone = { onError: (e: unknown) => toast({ text: reason(e) }) };
+  const remove = useMutation({ mutationFn: useConvexMutation(api.trips.removeQuest), onSuccess: () => { setPicked(undefined); toast({ text: "Removed from the trip" }); }, ...gone });
+  const removePhoto = useMutation({ mutationFn: useConvexMutation(api.checkins.removePhoto), ...gone });
+  const gap = (q: Stop) => (here ? metres(here, q.stop) : Infinity);
+  const start = (q: Stop) => go(`/trip/${tripId}?go=${q._id}`);
+  const done = quests.filter(mine).length;
+
+  if (open) {
+    const visit = mine(open);
+    return (
+      <Panel key="stop" label={open.stop.name} snap={low} onSnap={setLow} peek={172} scrollKey={open._id} head={<PlaceHead place={open.stop} gap={gap(open)} main={open.type === "main"} onClose={() => setPicked(undefined)} />}>
+        <PlaceBody place={open.stop} canAsk={data.city.researched}>
+          {visit?.method === "verified" ? (
+            <p className="pill mint" style={{ justifySelf: "start", minHeight: 44, fontSize: 16 }}><Icon name="check" /> You were here, {visit.points} XP</p>
+          ) : (
+            <button className="btn full" onClick={() => start(open)}>{visit ? "Go there for more" : "Start quest"} <Xp n={WORTH[open.type].near - (visit?.points ?? 0)} /></button>
+          )}
+          {open.checkins.length > 0 && (
+            <ul className="rows">
+              {open.checkins.map((c) => (
+                <li key={c.id}>
+                  {c.photo ? <span className="tile" style={{ width: 64, height: 64 }}><img src={c.photo} alt={`Taken by ${c.name}`} /></span> : <span className="face">{c.name.slice(0, 1).toUpperCase()}</span>}
+                  <span className="grow"><span className="mid">{c.name}</span><br /><span className="small quiet">{c.method === "verified" ? "Was here" : "Marked it visited"}</span></span>
+                  {c.yours && c.photo && <button className="link" onClick={() => removePhoto.mutate({ ...session.auth, tripId, checkinId: c.id })}>Delete photo</button>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </PlaceBody>
+        {open.checkins.length === 0 && <button className="link" style={{ marginTop: 14, color: "var(--red)" }} onClick={() => remove.mutate({ ...session.auth, tripId, questId: open._id })}>Remove from trip</button>}
+      </Panel>
+    );
+  }
+
+  if (!quests.length)
+    return frame(
+      <div className="stack">
+        <Says pose="think">No quests yet. Pick places on the map, or let me plan your days.</Says>
+        <button className="btn full" onClick={() => go(`/explore?city=${encodeURIComponent(data.trip.cityKey)}`)}>Find side quests</button>
+      </div>,
+      { peek: 300 },
+    );
+
+  const number = (q: Stop) => main.indexOf(q) + 1;
+  const list = (items: Stop[]) => (
     <ul className="rows questlist">
-      {quests.map((q) => {
-        const visit = mine(q);
-        const gap = you ? metres(you, q.stop) : Infinity;
-        return (
-          <li key={q._id}>
-            <button className="open" onClick={() => onPick(q._id)} aria-pressed={q._id === current}>
-              {number && <span className={`tile num ${visit ? "done" : ""}`}>{visit ? <Icon name="check" /> : number(q)}</span>}
-              <Tile kind={q.stop.kind} photo={q.stop.photo} />
-              <span className="grow">
-                <h3>{q.stop.name}</h3>
-                <span className="small quiet">{visit ? (visit.method === "verified" ? "Verified here" : "Visited") : Number.isFinite(gap) ? `${away(gap)} away` : `${worth[q.type]} points`}</span>
-              </span>
-            </button>
-          </li>
-        );
-      })}
+      {items.map((q) => (
+        <li key={q._id}>
+          <button className="open" onClick={() => { pick(q._id); setSnap("peek"); }}>
+            {q.type === "main" && <span className={`num ${mine(q) ? "done" : ""}`}>{mine(q) ? <Icon name="check" /> : number(q)}</span>}
+            <Tile kind={q.stop.kind} photo={q.stop.photo} />
+            <span className="grow"><h3 className="clip">{q.stop.name}</h3><span className="small quiet">{Number.isFinite(gap(q)) ? `${away(gap(q))} away` : q.checkins.length ? `${q.checkins.length} checked in` : ""}</span></span>
+            {mine(q) ? q.type === "side" && <span className="num done"><Icon name="check" /></span> : <Xp n={WORTH[q.type].near} />}
+          </button>
+        </li>
+      ))}
     </ul>
   );
-}
+  const days = [...new Set(main.map((q) => q.day))];
 
-function Current({ quest, data, tripId, you, onPosition, onDone }: { quest: Stop; data: TripData; tripId: Id<"trips">; you: Position | null; onPosition: (p: Position | null) => void; onDone: () => void }) {
-  const session = useSession();
-  const guide = useGuide();
-  const toast = useToast();
-  const [file, setFile] = useState<File | null>(null);
-  const [won, setWon] = useState<{ gained: number; verified: boolean } | null>(null);
-  const { stop } = quest;
-  const visit = mine(quest);
-  const gap = you ? metres(you, stop) : Infinity;
-
-  const uploadUrl = useConvexMutation(api.checkins.uploadUrl);
-  const checkIn = useConvexMutation(api.checkins.checkIn);
-  const remove = useMutation({ mutationFn: useConvexMutation(api.trips.removeQuest), onSuccess: () => toast({ text: "Removed from the trip" }), onError: (e) => toast({ text: reason(e) }) });
-  const removePhoto = useMutation({ mutationFn: useConvexMutation(api.checkins.removePhoto) });
-  const arrive = useMutation({
-    mutationFn: async () => {
-      const at = await locate();
-      onPosition(at);
-      const photoId = file ? await upload(await uploadUrl({ ...session.auth, tripId }), file) : undefined;
-      return await checkIn({ ...session.auth, tripId, questId: quest._id, ...(at ?? {}), photoId: photoId as Id<"_storage"> | undefined });
-    },
-    onSuccess: ({ method, gained }) => {
-      setFile(null);
-      setWon({ gained, verified: method === "verified" });
-      onDone();
-      if (gained) navigator.vibrate?.(method === "verified" ? [30, 60, 30] : 20);
-    },
-  });
-
-  return (
-    <section className="card stack" style={{ padding: 10, gap: 16 }} aria-label="Current stop">
-      <div className="photo on-photo" style={{ aspectRatio: stop.photo ? "4 / 3" : "2 / 1", padding: 14, display: "flex", flexDirection: "column", justifyContent: "space-between", borderRadius: 16 }}>
-        <Photo photo={stop.photo} big />
-        <div className="row apart">
-          <span className={`pill ${quest.type === "main" ? "sun" : "glass"}`}>{quest.type === "main" ? "Main quest" : "Side quest"}</span>
-          {Number.isFinite(gap) && <span className="pill glass"><Icon name="pin" /> {away(gap)}</span>}
-        </div>
-        <div>
-          <h2 style={{ fontSize: 27 }}>{stop.name}</h2>
-          <p className="small row wrap" style={{ gap: 10, marginTop: 4 }}><span>{dayText(data.trip.startDate, quest.day)}</span> <Credit photo={stop.photo} /></p>
-        </div>
-      </div>
-
-      <div className="stack" style={{ padding: "0 8px 8px", gap: 16 }}>
-        <AnimatePresence>
-          {won && won.gained > 0 && (
-            <motion.div className="reward" initial={{ scale: 0.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 260, damping: 18 }} role="status">
-              <span className="mid">{won.verified ? "Verified here" : "Marked visited"}</span>
-              <strong>+{won.gained} points</strong>
-            </motion.div>
-          )}
-        </AnimatePresence>
-        {won && won.gained === 0 && <p className="card flat" role="status">Already counted. You earn more by checking in within 150 metres.</p>}
-
-        {stop.quote && stop.url && (
-          <div className="quote">
-            <blockquote>“{stop.quote}”</blockquote>
-            <a className="row small" style={{ gap: 6 }} href={stop.url} target="_blank" rel="noreferrer"><Icon name="link" /> {siteOf(stop.url)}</a>
-          </div>
-        )}
-
-        {visit?.method !== "verified" && (
-          <div className="stack" style={{ gap: 10 }}>
-            <button className="btn full" disabled={arrive.isPending} onClick={() => arrive.mutate()}>{arrive.isPending ? "Checking where you are" : visit ? "I'm here now" : "Check in"}</button>
-            <p className="small quiet">{stop.lat === undefined ? "We have no map position for this place, so it counts as visited." : `${worth[quest.type]} points within 150 metres. Fewer from further away.`}</p>
-          </div>
-        )}
-        {arrive.isError && <p className="error" role="alert">{reason(arrive.error)}</p>}
-
-        <div className="row wrap">
-          {stop.lat !== undefined && <a className="btn small soft" style={{ textDecoration: "none" }} href={`https://www.google.com/maps/dir/?api=1&destination=${stop.lat},${stop.lng}`} target="_blank" rel="noreferrer"><Icon name="route" /> Directions</a>}
-          {data.city.researched && <button className="btn small soft" onClick={() => guide.open(`What should I know about ${stop.name}?`)}><Icon name="mic" /> Ask</button>}
-          {visit?.method !== "verified" && (
-            <label className="btn small soft" style={{ cursor: "pointer", maxWidth: "100%" }}>
-              <Icon name="camera" /> <span className="clip">{file ? file.name : "Add photo"}</span>
-              <input className="sr" type="file" accept="image/*" capture="environment" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-            </label>
-          )}
-        </div>
-
-        {quest.checkins.length > 0 && (
-          <ul className="stack" style={{ gap: 12 }}>
-            {quest.checkins.map((c) => (
-              <li key={c.id} className="row">
-                {c.photo ? <span className="tile" style={{ width: 64, height: 64 }}><img src={c.photo} alt={`Taken by ${c.name}`} /></span> : <span className="face">{c.name.slice(0, 1).toUpperCase()}</span>}
-                <span className="grow"><span className="mid">{c.name}</span><br /><span className="small quiet">{c.method === "verified" ? "Was here" : "Marked it visited"}</span></span>
-                {c.yours && c.photo && <button className="link" onClick={() => removePhoto.mutate({ ...session.auth, tripId, checkinId: c.id })}>Delete photo</button>}
-              </li>
-            ))}
-          </ul>
-        )}
-        {quest.checkins.length === 0 && <button className="link" style={{ justifySelf: "start" }} onClick={() => remove.mutate({ ...session.auth, tripId, questId: quest._id })}>Remove from trip</button>}
-      </div>
-    </section>
+  return frame(
+    <div className="stack" style={{ gap: 22 }}>
+      {next ? (
+        <section className="card dark row" style={{ padding: 10, gap: 14, borderRadius: 24 }} aria-label="Next quest">
+          <span style={{ width: 84, height: 84, borderRadius: 18, overflow: "hidden", flex: "none" }}><Photo photo={next.stop.photo} kind={next.stop.kind} eager /></span>
+          <button className="grow stack" style={{ gap: 4 }} onClick={() => pick(next._id)}>
+            <span className="small" style={{ opacity: 0.85 }}>{done ? "Next" : "First"} {next.type === "main" ? "main quest" : "side quest"}</span>
+            <span className="mid clip" style={{ fontSize: 18 }}>{next.stop.name}</span>
+            <Xp n={WORTH[next.type].near} />
+          </button>
+          <button className="btn small" style={{ marginRight: 6 }} onClick={() => start(next)}>Go</button>
+        </section>
+      ) : (
+        <Says pose="cheer">
+          <p>{data.trip.roam ? "All caught up! Shall we find another?" : "Every quest done. What a trip!"}</p>
+          <button className="link" onClick={() => (data.trip.roam ? go(`/explore?city=${encodeURIComponent(data.trip.cityKey)}`) : go(`/trip/${tripId}?tab=story`, true))}>{data.trip.roam ? "Back to the map" : "See your story"}</button>
+        </Says>
+      )}
+      <section className="row" style={{ gap: 16 }}>
+        <Ring value={done / quests.length} size={78}><strong style={{ fontSize: 22 }}>{done}</strong></Ring>
+        <div><h2>{done} of {quests.length} done</h2><p className="quiet">{data.me.points} XP on this trip</p></div>
+      </section>
+      {days.map((d) => (
+        <section key={d}>
+          <div className="section-head"><h2>{dayText(data.trip.startDate, d)}</h2></div>
+          {list(main.filter((q) => q.day === d))}
+        </section>
+      ))}
+      {side.length > 0 && (
+        <section>
+          <div className="section-head"><h2>Side quests</h2><span className="small quiet">Take them or skip them</span></div>
+          {list(side)}
+        </section>
+      )}
+      {data.trip.roam && data.me.role === "organiser" && <button className="btn soft full" onClick={pickDates}><Icon name="trips" /> Turn this into a planned trip</button>}
+    </div>,
+    { peek: 262 },
   );
 }

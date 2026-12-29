@@ -20,42 +20,53 @@ function cover(g: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y:
   g.restore();
 }
 
-/** Draws the trip as a 1080 by 1350 picture made only of real photos and real numbers. */
+/** Draws the trip as a 1080 by 1350 picture made only of real photos and real numbers, with Pip on top. */
 export async function drawCard(input: { title: string; dates: string; stats: [string, string][]; photos: Picture[] }): Promise<Blob> {
   const canvas = Object.assign(document.createElement("canvas"), { width: 1080, height: 1350 });
   const g = canvas.getContext("2d")!;
-  await document.fonts.ready;
-  const font = (weight: number, size: number) => (g.font = `${weight} ${size}px "Plus Jakarta Sans Variable", sans-serif`);
-  g.fillStyle = "#2c5a41";
+  await document.fonts.load('800 80px "Gabarito Variable"');
+  const font = (weight: number, size: number) => (g.font = `${weight} ${size}px "Gabarito Variable", sans-serif`);
+  g.fillStyle = "#d7f64a";
   g.fillRect(0, 0, 1080, 1350);
-  const images = (await Promise.all(input.photos.slice(0, 4).map((p) => (p ? load(p.url) : null)))).filter((i) => i !== null);
-  const [lead, ...rest] = images;
-  if (lead) cover(g, lead, 0, 0, 1080, rest.length ? 880 : 1350);
-  rest.forEach((img, i) => cover(g, img, (1080 / rest.length) * i + (i ? 4 : 0), 884, 1080 / rest.length - (i ? 4 : 0), 466));
-  const shade = g.createLinearGradient(0, 480, 0, 1350);
-  shade.addColorStop(0, "rgba(6,16,10,0)");
-  shade.addColorStop(0.55, "rgba(6,16,10,.78)");
-  shade.addColorStop(1, "rgba(6,16,10,.92)");
-  g.fillStyle = shade;
-  g.fillRect(0, 480, 1080, 870);
+  const [pip, ...loaded] = await Promise.all([load("/toys/pip-cheer.webp"), ...input.photos.slice(0, 4).map((p) => (p ? load(p.url) : null))]);
+  const [lead, ...rest] = loaded.filter((i) => i !== null);
 
-  g.fillStyle = "#fff";
-  let size = 92;
-  while (font(600, size) && g.measureText(input.title).width > 940 && size > 48) size -= 4;
-  g.fillText(input.title, 70, 1010);
-  font(500, 38);
-  g.fillText(input.dates, 70, 1068);
+  // The photos sit in one rounded frame, the first one large.
+  g.save();
+  g.beginPath();
+  g.roundRect(44, 44, 992, 800, 56);
+  g.clip();
+  g.fillStyle = "#10130f";
+  g.fillRect(44, 44, 992, 800);
+  if (lead) cover(g, lead, 44, 44, 992, rest.length ? 560 : 800);
+  const w = 992 / Math.max(1, rest.length);
+  rest.forEach((img, i) => cover(g, img, 44 + w * i + (i ? 8 : 0), 612, w - (i ? 8 : 0), 232));
+  g.restore();
+  if (pip) g.drawImage(pip, 716, 690, 350, 350);
+
+  g.fillStyle = "#10130f";
+  let size = 96;
+  while (font(800, size) && g.measureText(input.title).width > 640 && size > 48) size -= 4;
+  g.fillText(input.title, 60, 958);
+  font(600, 40);
+  g.fillText(input.dates, 60, 1014);
+  g.beginPath();
+  g.roundRect(44, 1066, 992, 176, 44);
+  g.fill();
   input.stats.forEach(([value, label], i) => {
-    const x = 70 + i * 310;
-    g.fillStyle = "#fbd437";
-    font(600, 80);
-    g.fillText(value, x, 1205);
+    const x = 88 + i * 318;
+    g.fillStyle = "#d7f64a";
+    font(800, 78);
+    g.fillText(value, x, 1156);
     g.fillStyle = "#fff";
-    font(500, 30);
-    g.fillText(label, x, 1252);
+    font(600, 32);
+    g.fillText(label, x, 1204);
   });
+  g.fillStyle = "#10130f";
+  font(800, 44);
+  g.fillText("waylore", 60, 1312);
   g.textAlign = "right";
-  font(600, 34);
-  g.fillText("waylore", 1010, 1068);
+  font(600, 30);
+  g.fillText("The map that plays like a game", 1020, 1310);
   return await new Promise((done, fail) => canvas.toBlob((b) => (b ? done(b) : fail(new Error("Could not draw the picture"))), "image/jpeg", 0.9));
 }

@@ -51,11 +51,17 @@ export function money(amount: number, currency?: string): string {
   }
 }
 
-const RANKS = [["Newcomer", 0], ["Explorer", 300], ["Local", 1000]] as const;
-export function rankOf(points: number) {
-  const at = RANKS.findLastIndex(([, from]) => points >= from);
-  const next = RANKS[at + 1];
-  return { name: RANKS[at][0], next: next && { name: next[0], left: next[1] - points }, progress: next ? (points - RANKS[at][1]) / (next[1] - RANKS[at][1]) : 1 };
+/** What a check-in is worth: close by, and from further away. The server decides; this is only for showing. */
+export const WORTH = { main: { near: 100, far: 30 }, side: { near: 40, far: 10 } } as const;
+
+const TITLES = [[1, "Newcomer"], [2, "Wanderer"], [4, "Explorer"], [6, "Pathfinder"], [9, "Local legend"]] as const;
+const xpFor = (level: number) => 25 * (level - 1) * (level + 2);
+/** Levels come at 100, 250, 450, 700, 1,000 XP and so on, each a little further than the last. */
+export function levelOf(xp: number) {
+  const level = Math.floor((-1 + Math.sqrt(1 + 4 * (2 + xp / 25))) / 2);
+  const from = xpFor(level);
+  const to = xpFor(level + 1);
+  return { level, title: TITLES.findLast(([at]) => level >= at)![1], left: to - xp, progress: (xp - from) / (to - from) };
 }
 
 export const siteOf = (url: string) => new URL(url).hostname.replace(/^www\./, "");
@@ -63,16 +69,19 @@ export const away = (m: number) => (m < 1000 ? `${Math.max(10, Math.round(m / 10
 
 export type Position = { lat: number; lng: number };
 
-/** Resolves to null when location is refused or slow; check-in still works as "visited". */
-export const locate = () =>
-  new Promise<Position | null>((done) => {
-    if (!navigator.geolocation) return done(null);
-    navigator.geolocation.getCurrentPosition(
-      (p) => done({ lat: p.coords.latitude, lng: p.coords.longitude }),
-      () => done(null),
-      { enableHighAccuracy: true, timeout: 8000, maximumAge: 30_000 },
-    );
-  });
+/** Which card a sideways row has come to rest on, or undefined when it does not scroll. */
+export function nearestCard(row: HTMLElement | null): number | undefined {
+  if (!row || row.scrollWidth <= row.clientWidth + 1) return;
+  const from = (i: number) => Math.abs((row.children[i] as HTMLElement).offsetLeft - (row.children[0] as HTMLElement).offsetLeft - row.scrollLeft);
+  let best = 0;
+  for (let i = 1; i < row.children.length; i++) if (from(i) < from(best)) best = i;
+  return row.scrollLeft + row.clientWidth >= row.scrollWidth - 2 ? row.children.length - 1 : best;
+}
+
+export const minutes = (seconds: number) => {
+  const m = Math.max(1, Math.round(seconds / 60));
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`;
+};
 
 export async function upload(url: string, file: Blob): Promise<string> {
   const res = await fetch(url, { method: "POST", headers: { "Content-Type": file.type || "application/octet-stream" }, body: file });
