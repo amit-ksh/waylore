@@ -3,7 +3,7 @@ import { internal } from "./_generated/api";
 import { internalAction, internalMutation, internalQuery, mutation } from "./_generated/server";
 import { costsCache } from "./lib/caches";
 import { SIDE_QUEST_METRES, metres } from "./lib/geo";
-import { buildPlans, sideQuests, toStop, tripDays, type Candidate } from "./lib/planner";
+import { buildPlans, mixed, sideQuests, toStop, tripDays, type Candidate } from "./lib/planner";
 import { limits, searchPool } from "./lib/queue";
 import { report } from "./lib/report";
 import { STALE_JOB } from "./lib/rules";
@@ -68,6 +68,12 @@ export const inputs = internalQuery({
       stop: toStop(p),
       hearts: hearts.filter((h) => h.externalId === p.externalId).length,
     }));
+    const quests = await ctx.db.query("quests").withIndex("by_trip", (q) => q.eq("tripId", tripId)).take(80);
+    for (const q of quests.filter((q) => q.type === "main")) {
+      const known = candidates.find((c) => c.stop.externalId === q.stop.externalId);
+      if (known) known.picked = true;
+      else candidates.push({ stop: toStop(q.stop), hearts: 0, picked: true });
+    }
     const limitsGiven = prefs.flatMap((p) => (p.dailyLimit ? [p.dailyLimit] : []));
     return {
       city: city?.name ?? trip.cityKey,
@@ -95,9 +101,10 @@ export const build = internalAction({
         return;
       }
       // Estimate the likeliest stops only, to keep the request small. Limits never leave Convex.
+      const order = mixed(candidates.map((c) => c.stop)).map((s) => s.externalId);
       const shortlist = [...candidates]
-        .sort((a, b) => b.hearts - a.hearts || Number(Boolean(b.stop.url)) - Number(Boolean(a.stop.url)))
-        .slice(0, 30);
+        .sort((a, b) => Number(Boolean(b.picked)) - Number(Boolean(a.picked)) || b.hearts - a.hearts || order.indexOf(a.stop.externalId) - order.indexOf(b.stop.externalId))
+        .slice(0, 36);
       let estimate = null;
       try {
         estimate = await costsCache.fetch(ctx, { city, currency, places: shortlist.map(({ stop: s }) => ({ id: s.externalId, name: s.name, kind: s.kind })) });
@@ -168,13 +175,15 @@ export const choose = mutation({
     if (!trip || !plan || plan.tripId !== args.tripId || trip.status !== "voting") return;
 
     const existing = await ctx.db.query("quests").withIndex("by_trip", (q) => q.eq("tripId", args.tripId)).take(80);
-    const have = new Set(existing.map((q) => q.stop.externalId));
+    const have = new Set([...existing, ...plan.stops].map((q) => q.stop.externalId));
     let order = await nextOrder(ctx, args.tripId);
     for (const { day, stop: s } of plan.stops) {
-      if (have.has(s.externalId)) continue;
-      have.add(s.externalId);
-      await ctx.db.insert("quests", { tripId: args.tripId, type: "main", day, order: order++, stop: s });
+      const old = existing.find((q) => q.stop.externalId === s.externalId);
+      if (old) await ctx.db.patch("quests", old._id, { type: "main", day, order: order++ });
+      else await ctx.db.insert("quests", { tripId: args.tripId, type: "main", day, order: order++, stop: s });
     }
+    // Anything picked that the plan had no room for stays on the trip as a side quest.
+    for (const q of existing.filter((q) => q.type === "main" && !plan.stops.some((s) => s.stop.externalId === q.stop.externalId))) await ctx.db.patch("quests", q._id, { type: "side", order: order++ });
 
     const places = await ctx.db.query("places").withIndex("by_city", (q) => q.eq("cityKey", trip.cityKey)).take(150);
     const hearts = await ctx.db.query("hearts").withIndex("by_trip_place", (q) => q.eq("tripId", args.tripId)).take(500);

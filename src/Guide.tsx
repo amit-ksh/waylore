@@ -72,7 +72,10 @@ function Conversation({ subject, first, asked, onAsked }: { subject: Subject; fi
     if (first && !begun.current) send(first);
     begun.current = true;
   }, [first]);
-  useEffect(() => end.current?.scrollIntoView({ block: "end", behavior: "smooth" }), [asked.length]);
+  // Braces matter: newer browsers return a promise from scrollIntoView, which React would take for a clean-up function.
+  useEffect(() => {
+    void end.current?.scrollIntoView({ block: "end", behavior: "smooth" });
+  }, [asked.length]);
 
   const getUrl = useConvexMutation(api.voice.uploadUrl);
   const hear = useConvexAction(api.voice.question);

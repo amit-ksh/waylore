@@ -1,6 +1,6 @@
 // Drives the real local Convex backend; only the outside services are stubbed.
-// Needs `npx convex dev` running with SERVICES_STUB_URL set. See README.
-import { execFileSync, execSync } from "node:child_process";
+// Run it with `npm run test:e2e`, which sets everything up.
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { ConvexHttpClient } from "convex/browser";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -38,7 +38,6 @@ async function ask(cityKey: string, question: string) {
 
 beforeAll(async () => {
   server = await startStub();
-  execSync("npx convex run testing:reset", { stdio: "pipe" });
   await db.mutation(api.users.save, { guest: alice, name: "Asha" });
   await db.mutation(api.users.save, { guest: bob, name: "Ben" });
   await db.mutation(api.users.save, { guest: eve, name: "Eve" });
@@ -70,6 +69,14 @@ describe("city and guide", () => {
     expect(web!.externalId).toBe("geo-City Palace");
     expect(web).toMatchObject({ url: "https://example.org/guide" });
     expect(web!.lat).toBeTypeOf("number");
+    expect(city.city.currency).toBe("INR");
+  });
+
+  it("adds real photos after the places, only where an article fits", async () => {
+    const city = await until(() => db.query(api.cities.get, { key: cityKey }), (c) => c!.places.some((p) => p.photo), "photos");
+    expect(city!.city.photo?.credit).toContain("commons.wikimedia.org");
+    expect(city!.places.find((p) => p.name === "Green Garden")!.photo).toBeDefined();
+    expect(city!.places.find((p) => p.name.startsWith("Heritage Site"))!.photo).toBeUndefined();
   });
 
   it("does not call any service again for the same city", async () => {
@@ -138,6 +145,7 @@ describe("a trip", () => {
     const city = await until(() => db.query(api.cities.get, { key: cityKey }), (c) => c!.places.some((p) => p.kind === "event"), "events");
     expect(city!.places.find((p) => p.kind === "event")!.name).toBe("Winter Flower Fair");
     expect(city!.places.find((p) => p.name === "City Palace")!.kind).toBe("sight");
+    expect(city!.places.find((p) => p.kind === "event")!.dates).toEqual(["2027-01-02/2027-01-03"]);
   });
 
   it("toggles hearts", async () => {
@@ -220,10 +228,28 @@ describe("a trip", () => {
     await expect(db.mutation(api.trips.removeQuest, { guest: alice, tripId, questId: quest._id })).rejects.toThrow(/checked in/);
   });
 
+  it("keeps dates fixed while people vote, and lets only the organiser change them", async () => {
+    const dates = { tripId, startDate: "2027-01-09", endDate: "2027-01-10" };
+    await expect(db.mutation(api.trips.setDates, { guest: bob, ...dates })).rejects.toThrow(/organiser/);
+    await db.mutation(api.trips.setDates, { guest: alice, ...dates });
+    expect((await trip(alice))!.trip.startDate).toBe("2027-01-09");
+    await expect(db.mutation(api.trips.setDates, { guest: alice, ...dates, endDate: "2027-01-01" })).rejects.toThrow(/valid dates/);
+  });
+
   it("stops an old invite link after a reset", async () => {
     const old = (await trip(alice))!.trip.inviteCode;
     await db.mutation(api.trips.resetInvite, { guest: alice, tripId });
     await expect(db.mutation(api.trips.join, { guest: eve, inviteCode: old })).rejects.toThrow(/no longer works/);
+  });
+
+  it("lets a friend leave with their data, and the organiser delete the trip", async () => {
+    await expect(db.mutation(api.trips.leave, { guest: eve, tripId })).rejects.toThrow(/not on this trip/);
+    await db.mutation(api.trips.leave, { guest: bob, tripId });
+    expect(await trip(bob)).toBeNull();
+    expect((await trip(alice))!.members.map((m) => m.name)).toEqual(["Asha"]);
+    await db.mutation(api.trips.leave, { guest: alice, tripId });
+    expect(await trip(alice)).toBeNull();
+    expect(await db.query(api.trips.mine, { guest: alice })).toEqual([]);
   });
 });
 
@@ -238,7 +264,7 @@ describe("signed-in users", () => {
   it("plans and shares a trip without any guest token", () => {
     call("user_a", "users:save", { name: "Signed A" });
     call("user_b", "users:save", { name: "Signed B" });
-    expect(call("user_a", "users:me", {})).toEqual({ name: "Signed A" });
+    expect(call("user_a", "users:me", {})).toEqual({ name: "Signed A", points: 0 });
 
     const id = call<string>("user_a", "trips:create", { cityKey, startDate: "2027-01-02", endDate: "2027-01-03" });
     const made = call<{ trip: { inviteCode: string } }>("user_a", "trips:get", { tripId: id });
@@ -249,6 +275,6 @@ describe("signed-in users", () => {
   });
 
   it("goes by the signed-in identity even if a guest token is also sent", () => {
-    expect(call("user_a", "users:me", { guest: alice })).toEqual({ name: "Signed A" });
+    expect(call("user_a", "users:me", { guest: alice })).toEqual({ name: "Signed A", points: 0 });
   });
 });

@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { motion } from "motion/react";
-import { datesText, go } from "../lib";
+import { datesText, go, onPhone } from "../lib";
 import type { TabProps } from "../Trip";
 import { Credit, Icon, Photo, useToast } from "../ui";
 
@@ -18,7 +18,7 @@ export default function Story({ data, tripId }: TabProps) {
       const { drawCard } = await import("./shareCard");
       const blob = await drawCard({ title: data.trip.name, dates, stats: numbers, photos: photos.length ? photos : [data.city.photo] });
       const file = new File([blob], `${data.trip.name.replace(/\W+/g, "-").toLowerCase()}.jpg`, { type: "image/jpeg" });
-      if (navigator.canShare?.({ files: [file] })) {
+      if (onPhone() && navigator.canShare?.({ files: [file] })) {
         try {
           await navigator.share({ files: [file], title: data.trip.name });
         } catch (e) {

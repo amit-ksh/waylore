@@ -147,6 +147,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<(Toast & { id: number }) | null>(null);
   const show = useCallback((t: Toast) => setToast({ ...t, id: Date.now() }), []);
   useEffect(() => {
+    const clear = () => setToast(null);
+    addEventListener("popstate", clear);
+    return () => removeEventListener("popstate", clear);
+  }, []);
+  useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(null), 5000);
     return () => clearTimeout(timer);
@@ -155,9 +160,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={show}>
       {children}
       <div role="status">
-        <AnimatePresence>
+        <AnimatePresence mode="wait">
           {toast && (
-            <motion.div key={toast.id} className="toast" initial={{ y: 24, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ opacity: 0 }}>
+            <motion.div key={toast.id} className="toast" initial={{ y: 24, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.1 } }}>
               <span>{toast.text}</span>
               {toast.action && (
                 <button

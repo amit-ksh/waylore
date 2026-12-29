@@ -14,7 +14,8 @@ export type Stop = {
 /** Copies only the fields a trip keeps, whatever else the stored place carries. */
 export const toStop = ({ externalId, name, kind, lat, lng, quote, url, photo }: Stop): Stop => ({ externalId, name, kind, lat, lng, quote, url, photo });
 
-export type Candidate = { stop: Stop; hearts: number };
+/** picked: someone put this place on the trip by hand, so every plan must include it. */
+export type Candidate = { stop: Stop; hearts: number; picked?: boolean };
 export type Wishes = { interests: string[]; pace: "easy" | "full"; lowestLimit?: number };
 export type Draft = { title: string; stops: { day: number; stop: Stop }[]; estCost?: number; reasons: string[] };
 
@@ -30,61 +31,98 @@ export function matches(stop: Stop, interests: string[]): string[] {
   return interests.filter((i) => words(i).some((w) => text.includes(` ${w.replace(/s$/, "")}`)));
 }
 
+const middle = (values: (number | undefined)[]) => {
+  const known = values.filter((n): n is number => n !== undefined).sort((a, b) => a - b);
+  return known[Math.floor(known.length / 2)];
+};
+const centreOf = (stops: Stop[]) => ({ lat: middle(stops.map((s) => s.lat)), lng: middle(stops.map((s) => s.lng)) });
+/** Unknown distances count as moderately far, so they neither win nor vanish. */
+const gap = (a: { lat?: number; lng?: number }, b: { lat?: number; lng?: number }) => {
+  const m = metres(a, b);
+  return Number.isFinite(m) ? m : 4000;
+};
+
+/** Splits stops into days that each stay in one part of the city. */
+function intoDays(stops: Stop[], days: number, perDay: number): Stop[][] {
+  const centre = centreOf(stops);
+  const out: Stop[][] = [];
+  let left = [...stops];
+  for (let day = 0; day < days && left.length; day++) {
+    // Start from the outermost place left, then take its nearest neighbours.
+    const seed = left.reduce((far, s) => (gap(centre, s) > gap(centre, far) ? s : far));
+    const size = Math.min(perDay, Math.ceil(left.length / (days - day)));
+    const group = [...left].sort((a, b) => (a === seed ? -1 : b === seed ? 1 : gap(seed, a) - gap(seed, b))).slice(0, size);
+    left = left.filter((s) => !group.includes(s));
+    out.push(group);
+  }
+  // Begin with the most central day.
+  return out.sort((a, b) => gap(centre, centreOf(a)) - gap(centre, centreOf(b)));
+}
+
 /**
  * costs are per person estimates keyed by externalId. When a limit and costs exist, a day never exceeds
- * the limit, and a stop with no estimate is left out rather than assumed free.
+ * the limit, and a place with no estimate is left out rather than assumed free, unless someone picked it.
  */
 export function buildPlans(candidates: Candidate[], wishes: Wishes, days: number, costs?: Record<string, number>): Draft[] {
+  if (!candidates.length) return [];
   const perDay = wishes.pace === "full" ? 5 : 3;
   const limit = costs ? wishes.lowestLimit : undefined;
-  // The middle of the city, so a place far outside does not land in an easy day.
-  const middle = (values: (number | undefined)[]) => values.filter((n): n is number => n !== undefined).sort((a, b) => a - b)[Math.floor(values.filter((n) => n !== undefined).length / 2)];
-  const centre = { lat: middle(candidates.map((c) => c.stop.lat)), lng: middle(candidates.map((c) => c.stop.lng)) };
-  const remote = (s: Stop) => {
-    const away = metres(centre, s);
-    return Number.isFinite(away) ? Math.max(0, away - 7000) / 1000 : 0;
-  };
-  const base = (c: Candidate) => c.hearts * 10 - remote(c.stop) + (c.stop.url ? 3 : 0) + matches(c.stop, wishes.interests).length * 4 + (c.stop.lat === undefined ? -2 : 0);
+  const costOf = (s: Stop) => costs?.[s.externalId];
+  const picked = new Set(candidates.filter((c) => c.picked).map((c) => c.stop.externalId));
+  const allowed = candidates.filter((c) => limit === undefined || c.picked || (costOf(c.stop) !== undefined && costOf(c.stop)! <= limit));
 
-  if (!candidates.length) return [];
-  // The third plan steers away from what the first two already offer, and keeps its stops near each other.
+  // Measured from the middle of the city, so a place far outside does not land in an easy day.
+  const centre = centreOf(candidates.map((c) => c.stop));
+  const remote = (s: Stop) => (Number.isFinite(metres(centre, s)) ? Math.max(0, metres(centre, s) - 7000) / 1000 : 0);
+  const base = (c: Candidate) =>
+    (c.picked ? 200 : 0) + c.hearts * 10 + (c.stop.url ? 3 : 0) + (c.stop.photo ? 1 : 0) + matches(c.stop, wishes.interests).length * 4 + (c.stop.lat === undefined ? -2 : 0) - remote(c.stop);
+
+  // The third plan steers away from what the first two already offer.
   const offered = new Set<string>();
-  let anchor: Stop | undefined;
-  const fresh = (c: Candidate) => {
-    anchor ??= candidates.filter((x) => !offered.has(x.stop.externalId)).sort((x, y) => base(y) - base(x))[0]?.stop ?? c.stop;
-    return base(c) - (offered.has(c.stop.externalId) ? 100 : 0) - Math.min(metres(anchor, c.stop), 20_000) / 300;
-  };
-
-  const styles: [string, (c: Candidate) => number][] = [
-    ["Crew favourites", base],
-    ["Food trail", (c) => base(c) + (c.stop.kind === "food" ? 20 : 0)],
-    ["Something different", fresh],
+  const styles: { title: string; meals: number; score: (c: Candidate) => number }[] = [
+    { title: "Crew favourites", meals: 1, score: base },
+    { title: "Food trail", meals: perDay - 1, score: base },
+    { title: "Something different", meals: 1, score: (c) => base(c) - (offered.has(c.stop.externalId) && !c.picked ? 100 : 0) },
   ];
 
   const plans: Draft[] = [];
   const seen = new Set<string>();
-  for (const [title, score] of styles) {
-    const ranked = [...candidates].sort((a, b) => score(b) - score(a) || a.stop.name.localeCompare(b.stop.name));
-    const used = new Set<string>();
+  for (const { title, meals, score } of styles) {
+    const ranked = [...allowed].sort((a, b) => score(b) - score(a) || a.stop.name.localeCompare(b.stop.name)).map((c) => c.stop);
+    const food = ranked.filter((s) => s.kind === "food");
+    const rest = ranked.filter((s) => s.kind !== "food");
+    const mealsWanted = Math.min(food.length, Math.max(meals * days, food.filter((s) => picked.has(s.externalId)).length));
+    const others = rest.slice(0, Math.max(perDay * days - mealsWanted, rest.filter((s) => picked.has(s.externalId)).length));
+    const groups = others.length ? intoDays(others, days, Math.max(perDay, Math.ceil(others.length / days))) : [];
+    while (groups.length < days && (food.length > meals * groups.length || !groups.length)) groups.push([]);
+
+    // Each day gets meals near where it already is, best first.
+    const menu = food.slice(0, Math.max(mealsWanted * 3, mealsWanted));
+    for (const group of groups) {
+      const here = centreOf(group);
+      for (let i = 0; i < meals && menu.length; i++) {
+        const value = (s: Stop) => (picked.has(s.externalId) ? 1000 : 0) - menu.indexOf(s) - gap(here, s) / 400;
+        const best = menu.reduce((a, b) => (value(b) > value(a) ? b : a));
+        menu.splice(menu.indexOf(best), 1);
+        group.push(best);
+      }
+    }
+
     const stops: Draft["stops"] = [];
     let dearest = 0;
-    for (let day = 1; day <= days; day++) {
-      const today: Stop[] = [];
-      let spend = 0;
-      for (const { stop } of ranked) {
-        if (today.length === perDay) break;
-        if (used.has(stop.externalId)) continue;
-        const cost = costs?.[stop.externalId];
-        if (limit !== undefined && (cost === undefined || spend + cost > limit)) continue;
-        // Food should break up a day, not fill it, unless that is the point of the plan.
-        if (title !== "Food trail" && stop.kind === "food" && today.filter((s) => s.kind === "food").length >= 1) continue;
-        used.add(stop.externalId);
-        today.push(stop);
-        spend += cost ?? 0;
+    groups.forEach((group, i) => {
+      const spend = () => group.reduce((n, s) => n + (costOf(s) ?? 0), 0);
+      // Over budget: drop the dearest place nobody asked for.
+      while (limit !== undefined && spend() > limit) {
+        const spare = group.filter((s) => !picked.has(s.externalId)).sort((a, b) => (costOf(b) ?? 0) - (costOf(a) ?? 0))[0];
+        if (!spare) break;
+        group.splice(group.indexOf(spare), 1);
       }
-      dearest = Math.max(dearest, spend);
-      stops.push(...byNearest(today).map((stop) => ({ day, stop })));
-    }
+      dearest = Math.max(dearest, spend());
+      const start = group.filter((s) => s.kind !== "food").sort((a, b) => gap(centre, b) - gap(centre, a))[0];
+      stops.push(...byNearest(start ? [start, ...group.filter((s) => s !== start)] : group).map((stop) => ({ day: i + 1, stop })));
+    });
+
     const signature = stops.map((s) => s.stop.externalId).sort().join("|");
     if (!stops.length || seen.has(signature)) continue;
     seen.add(signature);
@@ -92,13 +130,19 @@ export function buildPlans(candidates: Candidate[], wishes: Wishes, days: number
 
     const liked = [...new Set(stops.flatMap((s) => matches(s.stop, wishes.interests)))];
     const hearted = stops.filter((s) => candidates.some((c) => c.hearts > 0 && c.stop.externalId === s.stop.externalId)).length;
-    const reasons = [
-      ...(hearted ? [`${hearted} stop${hearted > 1 ? "s" : ""} your crew hearted`] : []),
-      ...(liked.length ? [`Matches ${liked.slice(0, 3).join(", ")}`] : []),
-      ...(limit !== undefined ? ["Within every private limit, on AI cost estimates"] : []),
-    ];
-    const allCosted = costs && stops.every((s) => costs[s.stop.externalId] !== undefined);
-    plans.push({ title, stops, reasons, estCost: allCosted ? Math.round(dearest) : undefined });
+    const own = stops.filter((s) => picked.has(s.stop.externalId)).length;
+    const priced = costs && stops.every((s) => costOf(s.stop) !== undefined);
+    plans.push({
+      title,
+      stops,
+      estCost: priced ? Math.round(dearest) : undefined,
+      reasons: [
+        ...(own ? [own === 1 ? "Includes the place you picked" : `Includes all ${own} places you picked`] : []),
+        ...(hearted ? [`${hearted} ${hearted === 1 ? "stop" : "stops"} your crew hearted`] : []),
+        ...(liked.length ? [`Matches ${liked.slice(0, 3).join(", ")}`] : []),
+        ...(limit !== undefined && priced && dearest <= limit ? ["Within every private limit, on AI cost estimates"] : []),
+      ],
+    });
   }
   return plans;
 }

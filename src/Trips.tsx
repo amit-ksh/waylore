@@ -32,7 +32,7 @@ export default function Trips() {
             <li key={t._id} className="photo shot on-photo">
               <Photo photo={t.photo} />
               <button className="open" onClick={() => go(`/trip/${t._id}`)}>
-                <h3>{t.name}</h3>
+                <h2>{t.name}</h2>
                 <small>{datesText(t.startDate, t.endDate)}</small>
               </button>
               <span className={`pill ${t.status === "planning" ? "glass" : "sun"}`}>{stage[t.status]}</span>

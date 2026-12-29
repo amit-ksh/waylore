@@ -169,6 +169,7 @@ button.pill[aria-pressed="true"], button.pill[aria-current="page"] { background:
 .shot > .round, .shot > .pill { position: absolute; top: 10px; right: 10px; }
 .shot > .pill { right: auto; left: 10px; }
 .shot.lead { grid-column: 1 / -1; aspect-ratio: 16 / 11; }
+.shot h2 { font-size: 17px; letter-spacing: -0.012em; line-height: 1.25; }
 .shot.lead h3 { font-size: 25px; }
 .postcard { width: 200px; aspect-ratio: 4 / 5; display: flex; }
 .postcard .open { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; padding: 16px; border-radius: inherit; }

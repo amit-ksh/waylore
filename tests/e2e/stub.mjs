@@ -25,7 +25,7 @@ export function startStub(port = PORT) {
     };
     if (url.pathname === "/__stats") return send({ counts, seen });
     if (url.pathname === "/photo.svg") {
-      res.writeHead(200, { "content-type": "image/svg+xml" });
+      res.writeHead(200, { "content-type": "image/svg+xml", "access-control-allow-origin": "*" });
       return res.end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><rect width="400" height="300" fill="#6d8f74"/><path d="M0 220l110-90 90 60 80-100 120 130v80H0z" fill="#35573f"/></svg>');
     }
     const host = url.pathname.split("/")[1];

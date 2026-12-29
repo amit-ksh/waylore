@@ -5,7 +5,7 @@ import { api } from "../../convex/_generated/api";
 import { dayText, go, money, reason } from "../lib";
 import { useSession } from "../session";
 import type { TabProps, TripData } from "../Trip";
-import { Contours, Icon, Photo, Round, Tile, useToast } from "../ui";
+import { Contours, Icon, Photo, Round, Tile, useToast, type Picture } from "../ui";
 import Wishes from "./Wishes";
 
 export default function Plan(props: TabProps) {
@@ -135,10 +135,10 @@ function Vote({ data, tripId }: TabProps) {
       <div className="plans">
         {data.plans.map((plan) => (
           <article key={plan._id} className={`card plan ${plan.yours ? "yours" : ""}`}>
-            <Collage plan={plan} />
+            <Collage plan={plan} city={data.city.photo} />
             <div>
               <div className="row apart">
-                <h3 style={{ fontSize: 20 }}>{plan.title}</h3>
+                <h3 style={{ fontSize: 20 }}>{alone && plan.title === "Crew favourites" ? "Best match" : plan.title}</h3>
                 {!alone && <span className={`pill ${plan.votes === top ? "sun" : ""}`}>{plan.votes} {plan.votes === 1 ? "vote" : "votes"}</span>}
               </div>
               <p className="quiet small" style={{ marginTop: 6 }}>
@@ -169,7 +169,8 @@ function Vote({ data, tripId }: TabProps) {
   );
 }
 
-function Collage({ plan }: { plan: TripData["plans"][number] }) {
-  const photos = plan.stops.flatMap((s) => (s.stop.photo ? [s.stop.photo] : [])).slice(0, 3);
+function Collage({ plan, city }: { plan: TripData["plans"][number]; city: Picture }) {
+  const own = plan.stops.flatMap((s) => (s.stop.photo ? [s.stop.photo] : [])).slice(0, 3);
+  const photos = own.length ? own : city ? [city] : [];
   return <div className="collage">{photos.length ? photos.map((p) => <Photo key={p.url} photo={p} />) : <Contours />}</div>;
 }

@@ -4,3 +4,4 @@ dist/
 !.env.example
 .convex/
 tests/ui/shots/
+dist-test/

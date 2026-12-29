@@ -65,7 +65,7 @@ export default function RouteMap({ quests, you, selected, onSelect, onYou }: { q
       el.className = `pin ${q.type} ${done ? "done" : ""}`;
       el.type = "button";
       el.textContent = q.type === "main" ? String(n) : "";
-      el.setAttribute("aria-label", `${q.stop.name}${done ? ", done" : ""}`);
+      el.setAttribute("aria-label", `${q.type === "main" ? `${n} ` : ""}${q.stop.name}${done ? ", done" : ""}`);
       el.setAttribute("aria-pressed", String(q._id === selected));
       el.onclick = () => pick.current(q._id);
       pins.current.set(q._id, el);

@@ -6,10 +6,13 @@ export function go(path: string, replace = false) {
   if (!replace) scrollTo(0, 0);
 }
 
+/** Phones have a good share sheet. On a computer a copied link or saved picture is more useful. */
+export const onPhone = () => matchMedia("(pointer: coarse)").matches;
+
 /** Shares through the phone's own sheet, or copies. Resolves to what happened. */
 export async function share(data: ShareData, copy: string): Promise<"shared" | "copied" | "closed"> {
   try {
-    if (navigator.share) {
+    if (onPhone() && navigator.share) {
       await navigator.share(data);
       return "shared";
     }

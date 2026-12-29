@@ -43,6 +43,27 @@ describe("planner", () => {
     expect(ids(buildPlans([...all, far], wishes, 1)[0])).not.toContain("far");
     expect(ids(buildPlans([...all, { ...far, hearts: 3 }], wishes, 1)[0])).toContain("far");
   });
+  it("puts a hand-picked place in every plan, even far away, unhearted and unpriced", () => {
+    const far = { stop: { externalId: "far", name: "Hill Fort", kind: "sight" as const, lat: 12.75, lng: 77.57 }, hearts: 0, picked: true };
+    const plans = buildPlans([...all, far], { ...wishes, lowestLimit: 400 }, 2, { a: 100, b: 100, c: 100, d: 100, e: 100, f: 100 });
+    expect(plans.length).toBeGreaterThan(1);
+    for (const plan of plans) {
+      expect(ids(plan)).toContain("far");
+      expect(plan.estCost).toBeUndefined();
+      expect(plan.reasons.join()).not.toContain("private limit");
+    }
+  });
+  it("keeps each day in one part of the city, with a meal", () => {
+    const at = (id: string, lat: number, lng: number, kind: Candidate["stop"]["kind"] = "sight"): Candidate => ({ stop: { externalId: id, name: id, kind, lat, lng, url: "https://x.org" }, hearts: 0 });
+    const north = [at("n1", 13.05, 77.6), at("n2", 13.052, 77.602), at("nf", 13.051, 77.601, "food")];
+    const south = [at("s1", 12.93, 77.6), at("s2", 12.932, 77.602), at("sf", 12.931, 77.601, "food")];
+    const [plan] = buildPlans([north[0], south[0], north[2], south[1], north[1], south[2]], wishes, 2);
+    for (const day of [1, 2]) {
+      const names = plan.stops.filter((s) => s.day === day).map((s) => s.stop.externalId);
+      expect(new Set(names.map((n) => n[0])).size).toBe(1);
+      expect(names.some((n) => n.endsWith("f"))).toBe(true);
+    }
+  });
   it("never repeats a stop across days", () => {
     for (const plan of buildPlans(all, wishes, 2)) expect(new Set(ids(plan)).size).toBe(plan.stops.length);
   });
