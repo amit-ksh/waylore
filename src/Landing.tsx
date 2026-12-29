@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { go } from "./App";
+import { go } from "./lib";
 import { Icon, Logo, Scene } from "./ui";
 
 const rise = {
@@ -10,9 +10,9 @@ const group = { hidden: {}, show: { transition: { staggerChildren: 0.09 } } };
 const reveal = { initial: "hidden", whileInView: "show", viewport: { once: true, amount: 0.25 }, variants: group } as const;
 
 const steps = [
-  { n: "1", title: "Name a city", text: "Places appear at once. Web ideas fill in as they are found.", soon: false },
-  { n: "2", title: "Plan with your crew", text: "Speak your preferences, keep your budget private and vote.", soon: true },
-  { n: "3", title: "Play it", text: "Your plan becomes a main quest, with side quests nearby.", soon: true },
+  { n: "1", title: "Name a city", text: "Places appear at once. Web ideas fill in as they are found." },
+  { n: "2", title: "Plan with your crew", text: "Speak your preferences, keep your budget private and vote." },
+  { n: "3", title: "Play it", text: "Your plan becomes a main quest, with side quests nearby." },
 ];
 
 function CityForm() {
@@ -91,7 +91,7 @@ export default function Landing() {
             <CityForm />
           </motion.div>
           <motion.p variants={rise} className="muted small">
-            No sign-in needed to explore.
+            No sign-in needed to explore. Guide and web ideas cover two cities for now.
           </motion.p>
         </motion.div>
 
@@ -138,7 +138,6 @@ export default function Landing() {
               <span className="num">{s.n}</span>
               <h3>{s.title}</h3>
               <p>{s.text}</p>
-              {s.soon && <span className="pill soft">Coming next</span>}
             </motion.article>
           ))}
         </div>
@@ -155,7 +154,6 @@ export default function Landing() {
           </ul>
         </motion.div>
         <motion.div variants={rise}>
-          <span className="pill soft">Coming next</span>
           <h2>One main quest. Plenty of side quests.</h2>
           <p className="lede">The day you chose is the main quest. Popular places nearby become side quests you can take or skip.</p>
         </motion.div>
