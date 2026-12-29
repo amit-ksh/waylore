@@ -24,7 +24,7 @@ export default function Trip({ tripId, tab }: { tripId: string; tab: string }) {
   const toast = useToast();
   const [menu, setMenu] = useState(false);
   const { data, isPending } = useQuery(convexQuery(api.trips.get, session.ready ? { ...session.auth, tripId } : "skip"));
-  useGuideSubject(data?.trip.cityKey, data?.city.name ?? "", data?.city.researched ?? false, data?.quests.map((q) => q.stop.name) ?? []);
+  useGuideSubject(data?.trip.cityKey, data?.city.name ?? "", data?.city.researched ?? false, data?.quests.filter((q) => q.stop.kind === "sight").map((q) => q.stop.name) ?? []);
 
   if (!session.ready) return <main className="page stack" style={{ paddingTop: 28 }}><h1>Your trip</h1><SignInCard text="Sign in to open this trip." /></main>;
   if (isPending) return <main className="page"><div className="waiting" style={{ height: 260, marginTop: 24 }} /></main>;

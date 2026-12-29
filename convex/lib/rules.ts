@@ -80,10 +80,14 @@ export function jsonObject(reply: string): any {
 /** Markdown to the words a reader sees, so a copied sentence still matches its page. */
 export function plainText(markdown: string): string {
   return markdown
+    // Footnote marks such as [\\[1\\]](...) sit between sentences and would break an exact quote.
+    .replace(/\[\\?\[[^\]]{1,14}\]\]\([^)]*\)/g, "")
     .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/^\s{0,3}(#{1,6}|>|[-*+]|\d+\.)\s+/gm, "")
+    .replace(/\\([\[\]()_*#.!~-])/g, "$1")
     .replace(/(\*\*|__|\*|`)/g, "")
+    .replace(/\[(\d{1,3}|citation needed|edit)\]/gi, "")
     .replace(/[ \t]+/g, " ")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
@@ -100,9 +104,17 @@ export function quoteOnPage(pageText: string, quote: string): boolean {
   return q.length >= 20 && squash(pageText).includes(q);
 }
 
-/** The sentence must be on the page, and every number in the answer must be in the sentence. */
-export function checkAnswer(pageText: string, quote: string, answer: string): boolean {
-  if (!answer.trim() || !quoteOnPage(pageText, quote)) return false;
+/**
+ * What may be shown for an answer. The quoted sentence must be on the page. If the answer also has a number the
+ * sentence lacks, only the sentence itself is shown; and if the two are not about the same thing, nothing is.
+ */
+export function vetAnswer(pageText: string, quote: string, answer: string): string | null {
+  if (!answer.trim() || !quoteOnPage(pageText, quote)) return null;
   const inQuote = new Set(numbers(quote));
-  return numbers(answer).every((n) => inQuote.has(n));
+  const said = numbers(answer);
+  if (said.every((n) => inQuote.has(n))) return answer.trim();
+  const theirs = new Set(words(quote).split(" "));
+  const mine = words(answer).split(" ").filter((w) => w.length > 3);
+  const shared = mine.filter((w) => theirs.has(w)).length / Math.max(1, mine.length);
+  return said.some((n) => inQuote.has(n)) || shared >= 0.4 ? quote.trim() : null;
 }

@@ -88,7 +88,7 @@ function Conversation({ subject, first, asked, onAsked }: { subject: Subject; fi
   });
   const mic = useRecorder((audio) => speak.mutate(audio));
   const [a, b, c] = subject.names;
-  const ideas = [a && `When was ${a} built?`, b && `What is ${b} known for?`, c && `What does it cost to visit ${c}?`].filter(Boolean) as string[];
+  const ideas = [a && `What is ${a} known for?`, b && `When was ${b} built?`, c && `What does it cost to visit ${c}?`].filter(Boolean) as string[];
   const problem = mic.error || (ask.isError ? reason(ask.error) : speak.isError ? reason(speak.error) : "");
 
   return (
@@ -143,7 +143,7 @@ function Answer({ id, question }: Asked) {
           <div className="waiting" style={{ padding: 18 }}><p className="quiet dots">Searching the web. This can take 20 seconds</p></div>
         ) : data.status === "answered" ? (
           <motion.div className="stack" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
-            <p style={{ fontSize: 17 }}>{data.answer}</p>
+            <p style={{ fontSize: 17 }}>{data.answer === data.quote ? "Here is what the source says:" : data.answer}</p>
             <div className="quote">
               <blockquote>“{data.quote}”</blockquote>
               <div className="row apart wrap small">

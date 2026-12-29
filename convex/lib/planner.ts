@@ -25,10 +25,25 @@ export function tripDays(start: string, end: string): number {
 }
 
 const words = (s: string) => s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2);
+const stem = (w: string) => w.replace(/(?<=..)(ies|s)$/, (end) => (end === "ies" ? "y" : ""));
 
+// What people say, and the words places use for it.
+const MEANS: Record<string, string[]> = {
+  garden: ["garden", "park", "botanical", "glasshouse"],
+  nature: ["park", "lake", "garden", "forest", "hill", "wildlife", "national", "falls", "beach"],
+  history: ["fort", "palace", "heritage", "monument", "historic", "historical", "history", "century", "ancient", "museum", "colonial", "ruin"],
+  temple: ["temple", "shrine", "mosque", "church", "cathedral", "basilica", "monastery"],
+  museum: ["museum", "gallery"],
+  art: ["art", "gallery", "mural", "sculpture"],
+  shopping: ["market", "bazaar", "bazar", "shopping", "mall", "craft"],
+  coffee: ["coffee", "cafe"],
+  architecture: ["palace", "architecture", "building", "cathedral", "temple"],
+};
+
+/** Which interests a place answers, going by its name, kind and quote. */
 export function matches(stop: Stop, interests: string[]): string[] {
-  const text = ` ${words(`${stop.kind} ${stop.name} ${stop.quote ?? ""}`).join(" ")} `;
-  return interests.filter((i) => words(i).some((w) => text.includes(` ${w.replace(/s$/, "")}`)));
+  const text = new Set(words(`${stop.kind} ${stop.name} ${stop.quote ?? ""}`).map(stem));
+  return interests.filter((i) => words(i).map(stem).some((w) => (MEANS[w] ?? [w]).some((m) => text.has(stem(m)))));
 }
 
 const middle = (values: (number | undefined)[]) => {

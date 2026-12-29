@@ -109,7 +109,7 @@ function City({ name }: { name: string }) {
   const open = data?.places.find((p) => p._id === openId);
   const title = data?.city.name ?? name;
 
-  useGuideSubject(cityKey, title, Boolean(data?.city.researched), mixed(all.filter((p) => p.url && p.kind !== "event")).map((p) => p.name));
+  useGuideSubject(cityKey, title, Boolean(data?.city.researched), mixed(all.filter((p) => p.url && p.kind === "sight")).map((p) => p.name));
 
   return (
     <>

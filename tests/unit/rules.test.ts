@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TTL, answerTtl, checkAnswer, currencyOf, jsonObject, mentions, normalize, plainText, quoteOnPage, titleFits, words } from "../../convex/lib/rules";
+import { TTL, answerTtl, currencyOf, jsonObject, mentions, normalize, plainText, quoteOnPage, titleFits, vetAnswer, words } from "../../convex/lib/rules";
 
 const page = "The glass house was completed in 1889.\nEntry to the garden costs ₹30 for adults.";
 
@@ -13,12 +13,18 @@ describe("quote check", () => {
   it("rejects a quote too short to mean anything", () => {
     expect(quoteOnPage(page, "1889.")).toBe(false);
   });
-  it("rejects a number the sentence does not contain", () => {
-    expect(checkAnswer(page, "The glass house was completed in 1889.", "It was built in 1890.")).toBe(false);
-    expect(checkAnswer(page, "The glass house was completed in 1889.", "It was built in 1889.")).toBe(true);
+  const quote = "The glass house was completed in 1889.";
+  it("shows an answer its sentence fully supports", () => {
+    expect(vetAnswer(page, quote, "It was built in 1889.")).toBe("It was built in 1889.");
   });
-  it("rejects an empty answer", () => {
-    expect(checkAnswer(page, "The glass house was completed in 1889.", "")).toBe(false);
+  it("falls back to the sentence when the answer adds a figure of its own", () => {
+    expect(vetAnswer(page, quote, "It was completed in 1889, though some say 1890.")).toBe(quote);
+    expect(vetAnswer(page, "Entry to the garden costs ₹30 for adults.", "Entry to the garden costs adults a small fee, set in 2019.")).toBe("Entry to the garden costs ₹30 for adults.");
+  });
+  it("shows nothing when the sentence is about something else, or the answer is empty", () => {
+    expect(vetAnswer(page, quote, "It is 45 metres tall.")).toBeNull();
+    expect(vetAnswer(page, "The glass house was moved in 1999.", "It was moved in 1999.")).toBeNull();
+    expect(vetAnswer(page, quote, "")).toBeNull();
   });
 });
 
@@ -39,6 +45,10 @@ describe("real-world text", () => {
   it("matches a sentence copied from a page written in markdown", () => {
     const page = plainText("## History\n\nThe [glass house](https://x.org) was **completed** in 1889.");
     expect(quoteOnPage(page, "The glass house was completed in 1889.")).toBe(true);
+  });
+  it("removes footnote marks, so a sentence next to one can still be quoted", () => {
+    const page = plainText("One of the busiest in Asia.[\\[1\\]](https://en.wikipedia.org/wiki/K._R._Market#cite_note-1) K R Market was established in 1928.[2]");
+    expect(page).toBe("One of the busiest in Asia. K R Market was established in 1928.");
   });
   it("finds a name far down a long page", () => {
     const page = `${"Some preamble about the city. ".repeat(40)}Visit Vidhana Soudha today.`;

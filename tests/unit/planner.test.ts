@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { byNearest, metres } from "../../convex/lib/geo";
-import { buildPlans, mixed, sideQuests, tripDays, type Candidate } from "../../convex/lib/planner";
+import { buildPlans, matches, mixed, sideQuests, tripDays, type Candidate } from "../../convex/lib/planner";
 
 const place = (id: string, kind: Candidate["stop"]["kind"], lng: number, hearts = 0, name = id): Candidate => ({
   stop: { externalId: id, name, kind, lat: 12.97, lng },
@@ -81,6 +81,20 @@ describe("planner", () => {
   });
   it("returns nothing for no places", () => {
     expect(buildPlans([], wishes, 2)).toEqual([]);
+  });
+});
+
+describe("interests", () => {
+  const match = (name: string, interests: string[], quote = "") => matches({ externalId: name, name, kind: "sight", quote }, interests);
+  it("understands what people mean", () => {
+    expect(match("Cubbon Park", ["gardens"])).toEqual(["gardens"]);
+    expect(match("Bangalore Fort", ["history", "museums"])).toEqual(["history"]);
+    expect(match("Gandhi Bazaar", ["shopping"])).toEqual(["shopping"]);
+    expect(match("Lalbagh", ["nature"], "Probably the most popular parks to visit.")).toEqual(["nature"]);
+  });
+  it("does not match on part of a word", () => {
+    expect(match("Parking lot", ["gardens"])).toEqual([]);
+    expect(match("Smart Tower", ["art"])).toEqual([]);
   });
 });
 
