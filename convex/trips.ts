@@ -264,6 +264,13 @@ export const setDates = mutation({
     // Giving a free-roaming adventure its dates turns it into a trip that can be planned.
     const planned = trip.roam ? { roam: undefined, status: "planning" as const, name: `${city?.name ?? trip.cityKey} trip` } : {};
     await ctx.db.patch("trips", args.tripId, { startDate: args.startDate, endDate: args.endDate, ...planned });
+    if (trip.roam) {
+      // Places saved but not yet visited are what this person wants in the plan.
+      for (const q of await ctx.db.query("quests").withIndex("by_trip", (q) => q.eq("tripId", args.tripId)).take(80)) {
+        const been = await ctx.db.query("checkins").withIndex("by_quest_user", (x) => x.eq("questId", q._id)).first();
+        if (!been) await ctx.db.patch("quests", q._id, { type: "main" });
+      }
+    }
     if (city) await findEvents(ctx, city, args.startDate, args.endDate);
   },
 });

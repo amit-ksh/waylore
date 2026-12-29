@@ -198,7 +198,7 @@ export default function City({ name }: { name: string }) {
                     <div className={`quest ${focus === p._id ? "on" : ""}`}>
                       <span className="pic"><Photo photo={p.photo} kind={p.kind} eager={i < 3} /></span>
                       <button className="open" onClick={() => pick(p._id)}>
-                        <h3>{p.name}</h3>
+                        <h2>{p.name}</h2>
                         <span className="small quiet clip">{Number.isFinite(gap(p)) ? `${kindName[p.kind]}, ${away(gap(p))}` : deed[p.kind]}</span>
                         {doneBy(p) ? <span className="xp" style={{ color: "var(--green)" }}><Icon name="check" /> Done</span> : <Xp n={WORTH[quests.get(p.externalId)?.type ?? "side"].near} />}
                       </button>

@@ -254,6 +254,78 @@ describe("a trip", () => {
 });
 
 // The browser cannot sign in to WorkOS in a test, so the Convex CLI supplies the identity.
+describe("straight from the map", () => {
+  const dana = "d".repeat(64);
+  let roam: Id<"trips">;
+  let questId: Id<"quests">;
+
+  it("starts a free-roaming adventure with the first side quest, and adds the next to it", async () => {
+    await db.mutation(api.users.save, { guest: dana, name: "Dana" });
+    const { places, city } = (await db.query(api.cities.get, { key: cityKey }))!;
+    expect(city.lat).toBeTypeOf("number");
+    const [first, second] = places.filter((p) => p.lat !== undefined && p.kind === "sight");
+    const one = await db.mutation(api.trips.accept, { guest: dana, cityKey, externalId: first.externalId });
+    expect(await db.mutation(api.trips.accept, { guest: dana, cityKey, externalId: first.externalId })).toEqual(one);
+    const two = await db.mutation(api.trips.accept, { guest: dana, cityKey, externalId: second.externalId });
+    expect(two.tripId).toBe(one.tripId);
+    ({ tripId: roam, questId } = one);
+    expect(await db.query(api.trips.mine, { guest: dana })).toMatchObject([{ roam: true, status: "active", quests: 2, done: 0 }]);
+    await expect(db.mutation(api.trips.accept, { guest: dana, cityKey, externalId: "made up" })).rejects.toThrow("no longer listed");
+  });
+
+  it("finds the way along streets, storing only routes between stops", async () => {
+    const quest = (await db.query(api.trips.get, { guest: dana, tripId: roam }))!.quests[0];
+    const stop = { lat: quest.stop.lat!, lng: quest.stop.lng! };
+    const from = { lat: stop.lat + 0.004, lng: stop.lng + 0.003 };
+    const calls = async () => (await stats()).seen.filter((s) => s.path.endsWith("/routing")).length;
+    const before = await calls();
+    const route = await db.action(api.routes.between, { guest: dana, from, stops: [stop], mode: "walk" });
+    expect(route).toMatchObject({ metres: 900, seconds: 660 });
+    expect(route!.line.length % 2).toBe(0);
+    expect(route!.steps[1].text).toContain("Turn right");
+    await db.action(api.routes.between, { guest: dana, from, stops: [stop], mode: "walk" });
+    expect(await calls()).toBe(before + 2); // where someone stands is never kept
+    await db.action(api.routes.between, { guest: dana, stops: [from, stop], mode: "walk" });
+    await db.action(api.routes.between, { guest: dana, stops: [from, stop], mode: "walk" });
+    expect(await calls()).toBe(before + 3);
+  });
+
+  it("gives no route when it is too far, impossible, or nobody is signed in", async () => {
+    const stop = { lat: 12.97, lng: 77.59 };
+    expect(await db.action(api.routes.between, { guest: dana, from: { lat: 28.6, lng: 77.2 }, stops: [stop], mode: "walk" })).toBeNull();
+    expect(await db.action(api.routes.between, { guest: dana, from: { lat: 0, lng: 0 }, stops: [{ lat: 0.01, lng: 0 }], mode: "walk" })).toBeNull();
+    await expect(db.action(api.routes.between, { from: stop, stops: [stop], mode: "walk" })).rejects.toThrow();
+  });
+
+  it("counts real check-ins in the passport", async () => {
+    expect(await db.query(api.users.passport, { guest: dana })).toMatchObject({ count: { total: 0 }, cities: [] });
+    const quest = (await db.query(api.trips.get, { guest: dana, tripId: roam }))!.quests.find((q) => q._id === questId)!;
+    await db.mutation(api.checkins.checkIn, { guest: dana, tripId: roam, questId, lat: quest.stop.lat, lng: quest.stop.lng });
+    const passport = (await db.query(api.users.passport, { guest: dana }))!;
+    expect(passport.count).toMatchObject({ total: 1, verified: 1, side: 1, sight: 1, finished: 0 });
+    expect(passport.cities).toMatchObject([{ key: cityKey, visits: 1 }]);
+    expect((await db.query(api.users.me, { guest: dana }))!.points).toBe(40);
+    expect(await db.query(api.users.passport, { guest: "x".repeat(64) })).toBeNull();
+  });
+
+  it("becomes a trip to plan once it has dates", async () => {
+    await db.mutation(api.trips.setDates, { guest: dana, tripId: roam, startDate: "2027-03-01", endDate: "2027-03-02" });
+    const { trip: now, quests } = (await db.query(api.trips.get, { guest: dana, tripId: roam }))!;
+    expect(now).toMatchObject({ status: "planning", startDate: "2027-03-01" });
+    expect(now.roam).toBeUndefined();
+    // The place already visited keeps its points; the one saved for later is now wanted in the plan.
+    expect(quests.map((q) => q.type).sort()).toEqual(["main", "side"]);
+    const [seen, wanted] = [quests.find((q) => q.type === "side")!, quests.find((q) => q.type === "main")!];
+    await db.mutation(api.planning.generate, { guest: dana, tripId: roam });
+    const { plans } = (await until(() => db.query(api.trips.get, { guest: dana, tripId: roam }), (t) => t!.plans.length > 0, "plans"))!;
+    for (const plan of plans) {
+      const ids = plan.stops.map((s) => s.stop.externalId);
+      expect(ids).toContain(wanted.stop.externalId);
+      expect(ids).not.toContain(seen.stop.externalId);
+    }
+  });
+});
+
 describe("signed-in users", () => {
   const who = (subject: string) => JSON.stringify({ subject, issuer: "https://api.workos.com/", name: subject });
   const call = <T>(subject: string, fn: string, args: object): T => {

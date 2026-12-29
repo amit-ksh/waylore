@@ -23,8 +23,8 @@ export function Level() {
   if (!session.ready) return session.workos ? <button className="btn dark small" style={{ marginLeft: "auto" }} onClick={session.signIn}>Sign in</button> : null;
   const { level, progress } = levelOf(session.points);
   return (
-    <button className="level" onClick={() => go("/me")} aria-label={`Level ${level}, ${session.points} XP. Open your passport`}>
-      <Ring value={progress} size={42}><strong>{level}</strong></Ring>
+    <button className="level" onClick={() => go("/me")}>
+      <Ring value={progress} size={42}><strong><span className="sr">Level </span>{level}</strong></Ring>
       <span>{session.points} XP</span>
     </button>
   );

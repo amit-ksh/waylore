@@ -64,13 +64,16 @@ export const inputs = internalQuery({
     const hearts = await ctx.db.query("hearts").withIndex("by_trip_place", (q) => q.eq("tripId", tripId)).take(500);
     const prefs = await ctx.db.query("preferences").withIndex("by_trip_user", (q) => q.eq("tripId", tripId)).take(20);
     // Events may be for other dates, so people add those by hand.
-    const candidates: Candidate[] = places.filter((p) => p.kind !== "event").map((p) => ({
+    const quests = await ctx.db.query("quests").withIndex("by_trip", (q) => q.eq("tripId", tripId)).take(80);
+    // Nowhere someone has already been on this trip is suggested again.
+    const checkins = await ctx.db.query("checkins").withIndex("by_trip", (q) => q.eq("tripId", tripId)).take(500);
+    const been = new Set(quests.filter((q) => checkins.some((c) => c.questId === q._id)).map((q) => q.stop.externalId));
+    const candidates: Candidate[] = places.filter((p) => p.kind !== "event" && !been.has(p.externalId)).map((p) => ({
       stop: toStop(p),
       fame: p.fame,
       hearts: hearts.filter((h) => h.externalId === p.externalId).length,
     }));
-    const quests = await ctx.db.query("quests").withIndex("by_trip", (q) => q.eq("tripId", tripId)).take(80);
-    for (const q of quests.filter((q) => q.type === "main")) {
+    for (const q of quests.filter((q) => q.type === "main" && !been.has(q.stop.externalId))) {
       const known = candidates.find((c) => c.stop.externalId === q.stop.externalId);
       if (known) known.picked = true;
       else candidates.push({ stop: toStop(q.stop), hearts: 0, picked: true });

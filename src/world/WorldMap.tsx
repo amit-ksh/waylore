@@ -34,12 +34,18 @@ function framing(points: Point[], inset: { left: number; bottom: number; top: nu
   const [l, r] = [Math.min(...flat.map((p) => p.x)), Math.max(...flat.map((p) => p.x))];
   const [t, b] = [Math.min(...flat.map((p) => p.y)), Math.max(...flat.map((p) => p.y))];
   const w = Math.max(120, innerWidth - inset.left - 84);
-  const h = Math.max(120, innerHeight - inset.top - inset.bottom - 116);
-  // Tilting squeezes the ground from top to bottom but brings the near side closer, so leave a little spare.
-  const zoom = Math.min(closest, Math.log2(w / (512 * Math.max(1e-7, r - l))) - 0.12, Math.log2(h / (512 * Math.max(1e-7, b - t) * Math.cos((pitch * Math.PI) / 180))) - 0.2);
-  const mid = { x: (l + r) / 2, y: (t + b) / 2 };
+  const h = Math.max(120, innerHeight - inset.top - inset.bottom - 104);
+  // Tilted, the ground below the middle comes closer and spreads out, and the ground above shrinks away.
+  // The library's camera stands 1.5 screens from the middle, which gives how much ground fits each way.
+  const far = 1.5 * innerHeight;
+  const [sin, cos] = [Math.sin((pitch * Math.PI) / 180), Math.cos((pitch * Math.PI) / 180)];
+  const below = (far * h) / 2 / (far * cos + (h / 2) * sin);
+  const above = (far * h) / 2 / (far * cos - (h / 2) * sin);
+  const spread = far / (far - below * sin);
+  const scale = Math.min(512 * 2 ** closest, (below + above) / Math.max(1e-9, b - t), w / spread / Math.max(1e-9, r - l));
+  const zoom = Math.log2(scale / 512);
   // Pins stand above their spot, so aim a little higher.
-  mid.y -= 26 / (512 * 2 ** zoom * Math.cos((pitch * Math.PI) / 180));
+  const mid = { x: (l + r) / 2, y: t + ((b - t) * above) / (below + above) - 22 / (scale * cos) };
   const at = { x: mid.x * Math.cos(-turn) - mid.y * Math.sin(-turn), y: mid.x * Math.sin(-turn) + mid.y * Math.cos(-turn) };
   return { center: [at.x * 360 - 180, (Math.atan(Math.sinh(Math.PI * (1 - 2 * at.y))) * 180) / Math.PI] as [number, number], zoom, pitch, bearing };
 }
@@ -249,47 +255,6 @@ export default function WorldMap() {
     makeRoom.current();
   }, [scene.selected, pinKey]);
 
-  // --- camera ---
-  const placeKey = scene.place?.key ?? "";
-  const travelling = Boolean(scene.target);
-  const shown = useRef<string | null>(null);
-  useEffect(() => {
-    const view = map.current;
-    if (!view) return;
-    const arriving = shown.current !== placeKey;
-    const first = shown.current === null;
-    shown.current = placeKey;
-    if (!scene.place) {
-      const globe = globeView(inset);
-      const to = { center: [first ? 70 : view.getCenter().lng, globe.lat] as [number, number], zoom: globe.zoom, pitch: 0, bearing: 0, padding };
-      if (first) view.jumpTo(to);
-      else view.flyTo({ ...to, duration: arriving ? 2200 : 500 });
-      return;
-    }
-    if (travelling) return;
-    const picked = scene.selected ? pins.current.get(scene.selected)?.marker.getLngLat() : undefined;
-    if (picked) view.easeTo({ center: picked, zoom: Math.max(15.4, Math.min(16.4, view.getZoom())), padding, duration: 700 });
-    else if (arriving) view.flyTo({ center: [scene.place.lng, scene.place.lat], zoom: 13, pitch: TILT, bearing: -14, padding, duration: first ? 0 : 3600, curve: 1.5 });
-    else view.easeTo({ padding, duration: 350 });
-  }, [placeKey, scene.selected, inset.bottom, inset.left, inset.top, travelling]);
-
-  // Frame the best places once they arrive, so the first look at a city is full of quests.
-  const framed = useRef("");
-  useEffect(() => {
-    const view = map.current;
-    if (!view || !scene.place || travelling || scene.selected) return;
-    const frame = `${placeKey}:${scene.pins.length > 6}:${scene.pins.some((p) => p.number)}`;
-    if (framed.current === frame || !scene.pins.length) return;
-    framed.current = frame;
-    const near = scene.pins.filter((p) => metres(p, scene.place!) < 9000 || p.number).sort((a, b) => b.rank - a.rank).slice(0, 12);
-    const fit = () => {
-      if (now.current.scene.selected || now.current.scene.target) return;
-      view.easeTo({ ...framing(near, now.current.inset, TILT, -14, 15), padding: { ...now.current.inset, right: 0 }, duration: 1100 });
-    };
-    if (view.isMoving()) view.once("moveend", fit);
-    else fit();
-  }, [placeKey, pinKey, travelling]);
-
   // --- the way there ---
   const lineKey = scene.line ? `${scene.line.length}:${scene.line[0]}:${scene.line.at(-1)}` : "";
   useEffect(() => {
@@ -299,16 +264,43 @@ export default function WorldMap() {
     (view.getSource("zone") as GeoJSONSource).setData(scene.target ? circle(scene.target, CHECKIN_METRES) : nothing);
   }, [lineKey, scene.target?.lat, scene.target?.lng, ready]);
 
+  // --- camera: one rule for where it should be, so no move can cancel another ---
+  const { place, target, selected } = scene;
+  const picked = selected ? scene.pins.find((p) => p.id === selected) : undefined;
+  // Framed again when the first places arrive, when more than a handful are known, and when stops get their order.
+  const crowd = place ? `${scene.pins.length > 0}${scene.pins.length > 6}${scene.pins.find((p) => p.number)?.id ?? ""}` : "";
+  const goal = `${place?.key ?? "globe"}|${selected ?? ""}|${target ? `${target.lat},${target.lng}|${lineKey}|${Boolean(here)}` : crowd}`;
+  const went = useRef({ goal: "", at: 0 });
   useEffect(() => {
     const view = map.current;
-    if (!view || !scene.target) return;
-    if (Date.now() - touched.current < 6000 && lineKey) return;
-    const line = scene.line ?? [];
-    const points: Point[] = [scene.target];
-    for (let i = 0; i < line.length; i += 2) points.push({ lng: line[i], lat: line[i + 1] });
-    if (here && metres(here, scene.target) < 60_000) points.push(here);
-    view.easeTo({ ...framing(points, inset, 45, 0, 16.8), padding, duration: 1200 });
-  }, [lineKey, scene.target?.lat, scene.target?.lng, inset.bottom, inset.top, Boolean(here)]);
+    if (!view) return;
+    const fresh = went.current.goal !== goal;
+    const first = went.current.goal === "";
+    // Someone who has taken hold of the map keeps it, until they choose something new.
+    if (!fresh && touched.current > went.current.at) return void view.easeTo({ padding, duration: 300 });
+    if (target && !first && Date.now() - touched.current < 6000 && went.current.goal.startsWith(`${place?.key ?? "globe"}|${selected ?? ""}|${target.lat}`)) return;
+    went.current = { goal, at: Date.now() };
+
+    let to: { center: [number, number]; zoom: number; pitch: number; bearing: number };
+    if (target) {
+      const line = scene.line ?? [];
+      const points: Point[] = [target];
+      for (let i = 0; i < line.length; i += 2) points.push({ lng: line[i], lat: line[i + 1] });
+      if (here && metres(here, target) < 60_000) points.push(here);
+      to = framing(points, inset, 45, 0, 16.8);
+    } else if (!place) {
+      const globe = globeView(inset);
+      to = { center: [first ? 70 : view.getCenter().lng, globe.lat], zoom: globe.zoom, pitch: 0, bearing: 0 };
+    } else if (picked) {
+      to = { center: [picked.lng, picked.lat], zoom: view.getZoom() < 9 ? 15.4 : Math.max(15.4, Math.min(16.4, view.getZoom())), pitch: Math.max(TILT, view.getPitch()), bearing: view.getBearing() || -14 };
+    } else {
+      const near = scene.pins.filter((p) => metres(p, place) < 9000 || p.number).sort((a, b) => b.rank - a.rank).slice(0, 12);
+      to = near.length ? framing(near, inset, TILT, -14, 15) : { center: [place.lng, place.lat], zoom: 13, pitch: TILT, bearing: -14 };
+    }
+    if (first) view.jumpTo({ ...to, padding });
+    else if (Math.abs(view.getZoom() - to.zoom) > 4) view.flyTo({ ...to, padding, duration: still() ? 0 : 3000, curve: 1.5 });
+    else view.easeTo({ ...to, padding, duration: 900 });
+  }, [goal, inset.bottom, inset.left, inset.top]);
 
   // --- Pip is you ---
   useEffect(() => {
@@ -343,10 +335,12 @@ export default function WorldMap() {
   }, [here, ready]);
 
   return (
-    <div className={`world ${scene.place ? "" : "space"}`}>
-      <div ref={box} className="world-map" role="region" aria-label="Map" />
+    <section aria-label="Quest map" className={`world ${scene.place ? "" : "space"}`}>
+      <div ref={box} className="world-map" />
       {failed && <p className="world-off">The map cannot be shown on this device. Everything on it is also in the list.</p>}
-      <a className="map-credit" style={{ bottom: inset.bottom + 5, ...(scene.place ? { left: inset.left + 10 } : { right: 10 }) }} href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap © OpenMapTiles, data © OpenStreetMap</a>
-    </div>
+      <footer className="map-credit" style={{ bottom: inset.bottom + 5, ...(scene.place ? { left: inset.left + 10 } : { right: 10 }) }}>
+        <a href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap © OpenMapTiles, data © OpenStreetMap</a>
+      </footer>
+    </section>
   );
 }

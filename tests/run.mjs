@@ -29,8 +29,8 @@ try {
   const run = (args, env = {}) => new Promise((done) => spawn(node, args, { stdio: "inherit", env: { ...process.env, ...env } }).on("exit", (code) => done(code === 0)));
   if (what === "ui") {
     if (!(await run(["node_modules/vite/bin/vite.js", "build", "--outDir", "dist-test", "--logLevel", "warn"], { VITE_GUEST_ONLY: "1", VITE_SENTRY_DSN: "" }))) throw new Error("build failed");
-    start(["node_modules/vite/bin/vite.js", "preview", "--outDir", "dist-test", "--port", "4173", "--strictPort"]);
-    await up("http://localhost:4173");
+    start(["node_modules/vite/bin/vite.js", "preview", "--outDir", "dist-test", "--port", "4173", "--strictPort", "--host", "127.0.0.1"]);
+    await up("http://127.0.0.1:4173");
     failed = !(await run(["tests/ui/walk.mjs"]));
   } else failed = !(await run(["node_modules/vitest/vitest.mjs", "run", "tests/e2e", "--testTimeout=60000", "--hookTimeout=60000"]));
   stub.close();

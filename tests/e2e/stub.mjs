@@ -40,6 +40,13 @@ export function startStub(port = PORT) {
         for (let i = 1; i <= 17; i++) names.push(`${group === "tourism" ? "Heritage Site" : group === "catering" ? "Family Restaurant" : "Public Park"} number ${i} with a fairly long name`);
         return send({ features: names.map((name, i) => ({ properties: { name, lat: CITY.lat + i * 0.002, lon: CITY.lon + group.length * 0.001, place_id: `geo-${name}` } })) });
       }
+      if (url.pathname.endsWith("/routing")) {
+        // A route with one corner, or none when a point is in the sea at 0, 0.
+        const points = url.searchParams.get("waypoints").split("|").map((p) => p.split(",").map(Number));
+        if (points.some(([lat, lng]) => !lat && !lng)) return send({ message: "No path" }, 400);
+        const line = points.flatMap(([lat, lng], i) => (i ? [[points[i - 1][1], lat], [lng, lat]] : [[lng, lat]]));
+        return send({ features: [{ geometry: { type: "MultiLineString", coordinates: [line] }, properties: { distance: 900, time: 660, legs: [{ steps: [{ distance: 400, instruction: { text: "Walk north." } }, { distance: 500, instruction: { text: "Turn right onto Palace Road." } }, { distance: 0, instruction: { text: "You have arrived at your destination." } }] }] } }] });
+      }
       const text = url.searchParams.get("text");
       if (text.includes("nowhere")) return send({ features: [] });
       if (text.includes(",")) return send({ features: [{ properties: { name: text.split(",")[0], lat: CITY.lat + 0.001, lon: CITY.lon + 0.001, result_type: "amenity", rank: { confidence: 0.9 } } }] });

@@ -79,7 +79,8 @@ img { display: block; max-width: 100%; }
 .world .world-map { position: absolute; inset: 0; width: 100%; height: 100%; font: inherit; }
 .world-map .maplibregl-canvas { outline-offset: -4px; }
 .world-off { position: absolute; inset: 30% 24px auto; text-align: center; font-weight: 600; }
-.map-credit { position: fixed; z-index: 1; padding: 1px 8px; border-radius: 99px; background: rgb(255 255 255 / 0.78); color: var(--ink-2); font-size: 10.5px; font-weight: 500; text-decoration: none; }
+.map-credit { position: fixed; z-index: 1; padding: 1px 8px; border-radius: 99px; background: rgb(255 255 255 / 0.78); color: var(--ink-2); font-size: 10.5px; }
+.map-credit a { color: inherit; font-weight: 500; text-decoration: none; }
 .far .you { visibility: hidden; }
 
 .pin-spot { width: 0; height: 0; }
@@ -174,7 +175,7 @@ img { display: block; max-width: 100%; }
 
 /* --- small labels --- */
 .pill { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 12px; border-radius: 999px; background: var(--well); font-size: 14px; font-weight: 650; white-space: nowrap; }
-.pill.lime { background: var(--lime); }
+.pill.lime { background: var(--lime); color: var(--ink); }
 .pill.dark { background: var(--ink); color: #fff; }
 .pill.glass { background: rgb(16 19 15 / 0.5); color: #fff; backdrop-filter: blur(12px); }
 .pill.mint { background: var(--mint); color: var(--green); }
@@ -196,7 +197,7 @@ button.pill[aria-pressed="true"] { background: var(--ink); color: var(--lime); }
 .quest .open::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
 .quest .open:focus-visible { outline: none; }
 .quest .open:focus-visible::after { outline: 3px solid var(--ink); outline-offset: -4px; }
-.quest h3 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.quest h2 { font-size: 17px; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .quest.on { background: var(--lime); }
 .shot-img { width: 100%; height: 100%; object-fit: cover; }
 .nophoto { display: grid; place-items: center; width: 100%; height: 100%; background: var(--sight-soft); }
@@ -246,8 +247,8 @@ button.pill[aria-pressed="true"] { background: var(--ink); color: var(--lime); }
 
 /* --- people --- */
 .face { display: grid; place-items: center; width: 42px; height: 42px; flex: none; border-radius: 50%; background: var(--sight-soft); color: var(--sight-ink); font-weight: 750; }
-:nth-child(3n + 2) > .face, .faces .face:nth-child(3n + 2) { background: var(--food-soft); color: var(--food-ink); }
-:nth-child(3n) > .face, .faces .face:nth-child(3n) { background: var(--activity-soft); color: var(--activity-ink); }
+li:nth-child(3n + 2) > .face, .faces .face:nth-child(3n + 2) { background: var(--food-soft); color: var(--food-ink); }
+li:nth-child(3n) > .face, .faces .face:nth-child(3n) { background: var(--activity-soft); color: var(--activity-ink); }
 .faces { display: flex; }
 .faces .face { width: 34px; height: 34px; font-size: 14px; border: 2px solid #fff; }
 .faces .face + .face { margin-left: -9px; }

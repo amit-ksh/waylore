@@ -20,6 +20,8 @@ import { useScene } from "./world/scene";
 
 export type TripData = NonNullable<FunctionReturnType<typeof api.trips.get>>;
 export type TabProps = { data: TripData; tripId: Id<"trips">; frame: (body: React.ReactNode, more?: { peek?: number; key?: string }) => React.ReactNode; setSnap: (s: Snap) => void; invite: () => void; pickDates: () => void };
+/** How far the panel opens for each part: the quest is about the map, the story about the pictures. */
+const open = { plan: "half", quest: "peek", story: "full" } as const;
 const tabs = { plan: ["Plan", Plan], quest: ["Quest", Quest], story: ["Story", Story] } as const;
 
 export default function Trip({ tripId, tab, going }: { tripId: string; tab: string; going: string }) {
@@ -57,7 +59,7 @@ function Open({ data, tripId, tab, going }: { data: TripData; tripId: Id<"trips"
   const [dates, setDates] = useState(false);
   const { trip, city } = data;
   const current = tab in tabs ? (tab as keyof typeof tabs) : trip.status === "active" ? "quest" : "plan";
-  const [snap, setSnap] = useState<Snap>(current === "quest" ? "peek" : "half");
+  const [snap, setSnap] = useState<Snap>(open[current]);
   useGuideSubject(trip.cityKey, city.name, city.researched, data.quests.filter((q) => q.stop.kind === "sight").map((q) => q.stop.name));
 
   const target = data.quests.find((q) => q._id === going);
@@ -89,7 +91,7 @@ function Open({ data, tripId, tab, going }: { data: TripData; tripId: Id<"trips"
           </div>
           <nav className="segments" aria-label="Trip">
             {Object.entries(tabs).map(([key, [label]]) => (
-              <button key={key} aria-current={key === current ? "page" : undefined} onClick={() => { go(`/trip/${tripId}?tab=${key}`, true); if (key !== "quest") setSnap("half"); }}>{label}</button>
+              <button key={key} aria-current={key === current ? "page" : undefined} onClick={() => { go(`/trip/${tripId}?tab=${key}`, true); setSnap(open[key as keyof typeof tabs]); }}>{label}</button>
             ))}
           </nav>
         </div>
