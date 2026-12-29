@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Waylore: product plan</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/waylore.css"><script src="assets/waylore.js"></script>
+</head>
+<body>
+<main class="wrap">
+<p class="tag main" style="white-space:normal">Build Break week 3 · closes Sunday 3 January 2027, 11:59 PM PT</p>
+<h1>Plan the trip together.<br>Then play it.</h1>
+<p class="lede">Type any city. Waylore searches the web for things to do, turns your plan into a <b>main quest</b>, puts popular things nearby as <b>side quests</b>, and answers questions with the sentence it found.</p>
+
+<h2>The problem</h2>
+<div class="grid">
+  <div class="card"><h3>Plans stall</h3><p><a href="https://talker.news/2026/07/08/survey-finds-women-carry-the-mental-load-of-group-travel/">A survey of 2,000 US women</a>, paid for by a tourism board, found 76% of group trips never happen.</p></div>
+  <div class="card"><h3>Money is awkward</h3><p><a href="https://www.prnewswire.com/news-releases/82-of-group-travelers-will-pay-a-peace-tax-to-avoid-money-arguments-cit-bank-survey-finds-302807226.html">A bank's survey of 2,067 US adults</a> found 82% of group travellers would rather overpay than raise it.</p></div>
+  <div class="card"><h3>AI plans are wrong</h3><p><a href="https://www.thetraveler.org/best-ai-travel-planners-tested-on-real-trips-in-2026/">Tests of AI planners</a> found bad travel times and visits suggested on closed days.</p></div>
+  <div class="card"><h3>Too many apps</h3><p>Ideas, maps, audio guides and the group chat live apart, and nothing makes sightseeing feel finished.</p></div>
+</div>
+
+<h2>Who it is for</h2>
+<div class="scroll"><table>
+<tr><th>Person</th><th>Wants</th><th>Waylore gives</th></tr>
+<tr><td><b>Planner with no idea yet</b></td><td>To know what there is to do</td><td>Suggestions as soon as a city and dates are entered, no sign-in</td></tr>
+<tr><td><b>Organiser</b></td><td>A plan the group agrees on, without chasing people</td><td>One invite link; plans that already fit everyone</td></tr>
+<tr><td><b>Friend</b></td><td>A say, without typing or talking about money in the chat</td><td>30 seconds of voice and a private limit</td></tr>
+<tr><td><b>Solo traveller</b></td><td>Something to do next, wherever they are</td><td>Quests and a guide, no group needed</td></tr>
+</table></div>
+
+<h2>How a trip goes</h2>
+<div class="grid">
+  <div class="card mint"><h3>1. Explore</h3><p>Enter a city and dates. Activities, food, sights and events appear while you plan.</p></div>
+  <div class="card mint"><h3>2. Agree</h3><p>Add and heart ideas, or speak your preferences. The group votes on a plan.</p></div>
+  <div class="card mint"><h3>3. Play</h3><p>The plan becomes the main quest, with side quests around each stop.</p></div>
+  <div class="card mint"><h3>4. Keep</h3><p>Check-ins build a shared map and a card of the trip.</p></div>
+</div>
+
+<h2>Main quest and side quests</h2>
+<div class="scroll"><table>
+<tr><th></th><th>Main quest</th><th>Side quest</th></tr>
+<tr><td><b>Comes from</b></td><td>The ideas you added or the plan the group voted for</td><td>Popular places and events near a main stop, or ideas you saved</td></tr>
+<tr><td><b>Order</b></td><td>By day and time</td><td>Any, or skip</td></tr>
+<tr><td><b>Verified here</b> (proposed points)</td><td>100</td><td>40</td></tr>
+<tr><td><b>Marked visited</b> (proposed points)</td><td>30</td><td>10</td></tr>
+</table></div>
+<p>Ranks (proposed): <span class="chip">Newcomer 0</span> <span class="chip">Explorer 300</span> <span class="chip">Local 1,000</span></p>
+<p><b>What counts as popular:</b> places that several independent search results mention. The app shows those sources and never says "locals love this" without one.</p>
+
+<h2>Where information comes from</h2>
+<ul>
+  <li><b>Places:</b> Geoapify, built on OpenStreetMap, returns what is near the city. <a href="https://apidocs.geoapify.com/docs/places/">Its docs</a> allow storing results.</li>
+  <li><b>Everything else:</b> Firecrawl searches the web when someone plans or asks.</li>
+  <li><b>Every answer</b> carries an exact sentence from a page, the link and the date. No matching sentence means "I don't know".</li>
+  <li><b>No hand-made lists.</b> Nothing about a city is written by us in advance.</li>
+</ul>
+
+<h2>What we are doing, and what we are not</h2>
+<div class="grid">
+  <div class="card"><h3><span class="tag done">Doing this week</span></h3><ul>
+    <li>Places for any city, no sign-in to explore</li>
+    <li>Web research and guide answers for 2 cities, Bengaluru first</li>
+    <li>Cached responses, so nothing is fetched twice</li>
+    <li>Suggestions while planning, with add and heart</li>
+    <li>Events for your dates</li>
+    <li>Sign-in and invite link</li>
+    <li>Voice preferences, private limits, voting</li>
+    <li>Main quest map and side quests</li>
+    <li>Check-in: verified or marked</li>
+    <li>Ask the guide, with quoted sources</li>
+    <li>Phone, tablet and desktop layouts</li>
+  </ul></div>
+  <div class="card"><h3><span class="tag main">Later</span></h3><ul>
+    <li>Meeting new travellers (18+, approval, block and report)</li>
+    <li>Offline city pack</li>
+    <li>Trip memory across journeys</li>
+    <li>Day's plan by text message</li>
+  </ul></div>
+  <div class="card"><h3><span class="tag err">Not doing</span></h3><ul>
+    <li>Demo mode, sample trip or built-in city</li>
+    <li>Booking or taking money</li>
+    <li>Splitting expenses</li>
+    <li>Turn-by-turn navigation</li>
+    <li>Separate iOS and Android apps</li>
+    <li>Live location shared with strangers</li>
+    <li>Points for photographing people</li>
+  </ul></div>
+</div>
+
+<h2>Timeline</h2>
+<div class="scroll"><table>
+<tr><th>Day</th><th>Build</th><th>Done when</th></tr>
+<tr><td>Tue 29 Dec</td><td>These documents</td><td>Scope agreed</td></tr>
+<tr><td>Wed 30</td><td>App shell, Convex schema, city search, Geoapify places, caching</td><td>Any city shows places on the live site</td></tr>
+<tr><td>Thu 31</td><td>Firecrawl search queue, quote check, suggestions, add and heart</td><td>Suggestions arrive live, each with a source</td></tr>
+<tr><td>Fri 1 Jan</td><td>WorkOS sign-in, invites, voice preferences, plans, voting</td><td>Two accounts agree a plan</td></tr>
+<tr><td>Sat 2</td><td>Quests, map, check-ins, ask the guide, Sentry; film on location</td><td>One full trip works on a phone and is on camera</td></tr>
+<tr><td>Sun 3</td><td>Edit the video, README, <code>hackathon.md</code>, submit</td><td>Submitted with hours to spare</td></tr>
+</table></div>
+<div class="note"><b>If time runs short,</b> cut in this order: spoken replies, photo upload, events, then live voting (let the organiser pick). Keep suggestions, check-ins and ask-the-guide.</div>
+
+<h2>Submission video: the main thing judges see</h2>
+<p>Assume they watch the video and read the repo but may not open the app. Aim for 2 minutes; <a href="https://buildbreak.sh/llms-full.txt">the limit is 3</a>.</p>
+<div class="scroll"><table>
+<tr><th>Time</th><th>On screen</th><th>You say</th><th>Shows</th></tr>
+<tr><td>0:00</td><td>A group chat full of "we should go!" and no plan</td><td>"Every group has this chat."</td><td>The problem</td></tr>
+<tr><td>0:10</td><td>Type the city; places, then web ideas, appear</td><td>"Name your city. Waylore goes looking."</td><td>Convex, Firecrawl</td></tr>
+<tr><td>0:30</td><td>Two phones side by side; a heart on one shows on the other</td><td>"Your crew plans with you, live."</td><td>WorkOS, Convex</td></tr>
+<tr><td>0:45</td><td>Speak preferences, set a private limit, three plans, vote</td><td>"Say what you want. Nobody sees your budget."</td><td>AssemblyAI</td></tr>
+<tr><td>1:05</td><td>You, on location, checking in; the other phone updates</td><td>"Now the plan is a quest."</td><td>The hook</td></tr>
+<tr><td>1:30</td><td>Ask the guide; open the page and highlight the quoted sentence</td><td>"It shows you the sentence it found."</td><td>AssemblyAI, Firecrawl</td></tr>
+<tr><td>1:45</td><td>Ask something no page answers</td><td>"And when it doesn't know, it says so."</td><td>Trust</td></tr>
+<tr><td>1:55</td><td>Trip card, then the live address</td><td>"Waylore. Find your way, learn its lore."</td><td>Sentry trace in a corner cut</td></tr>
+</table></div>
+<div class="grid" style="margin-top:16px">
+  <div class="card"><h3>Film for real</h3><p>Film the check-in on the spot in Bengaluru, so it is truly "verified here". Never fake a location or a result.</p></div>
+  <div class="card"><h3>Make it watchable</h3><p>Record the voiceover separately, add captions, zoom in on taps, cut every wait and keep music low.</p></div>
+  <div class="card"><h3>Prepare</h3><p>Search both cities before recording, so results are stored and the takes are quick.</p></div>
+</div>
+
+<h2>Submission checklist</h2>
+<ul>
+  <li>A live URL and a public GitHub repo, both required</li>
+  <li>A new app, one submission per week</li>
+  <li>Partners that do real work in the code, since judges check the repo (<a href="https://buildbreak.sh/llms-full.txt">event rules</a>)</li>
+  <li>Video and gallery image: optional for the event, required for us</li>
+  <li>A README with screenshots and where each partner is used, since the repo gets read</li>
+</ul>
+
+<h2>Risks</h2>
+<div class="scroll"><table>
+<tr><th>Risk</th><th>What we do</th></tr>
+<tr><td>Repeat requests waste credits</td><td>Everything from outside services is cached; see the architecture page</td></tr>
+<tr><td>Guide states something wrong</td><td>Quote check, source link, date, "report wrong". Sources themselves can be wrong</td></tr>
+<tr><td>Small towns return little</td><td>Say so, and show what was found</td></tr>
+<tr><td>Too much for five days</td><td>The cut order above</td></tr>
+<tr><td>Plan prices hint at the lowest limit</td><td>Never say whose it is; tell users before they enter it</td></tr>
+<tr><td>Location check can be faked</td><td>Accept it for a game with no prizes</td></tr>
+<tr><td>Name not trademark checked</td><td>A quick search found no app called Waylore. Check before a public launch</td></tr>
+</table></div>
+
+<h2>Still to decide</h2>
+<ul>
+  <li><b>Language model provider.</b> Not chosen.</li>
+  <li><b>Map tile provider.</b> A hosted OpenStreetMap-based service.</li>
+  <li><b>The second city.</b> The first is Bengaluru.</li>
+</ul>
+</main>
+</body>
+</html>
