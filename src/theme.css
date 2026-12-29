@@ -225,7 +225,7 @@ button.pill[aria-pressed="true"] { background: var(--ink); color: var(--lime); }
 .photo.bare { color: var(--ink); }
 .photo.bare::after { background: none; }
 .photo.bare > .nophoto { place-items: center end; padding-right: 8%; }
-.photo.bare > .nophoto .toy { width: auto; height: 78%; }
+.photo.bare > .nophoto .toy { width: 112px; height: 112px; }
 .credit { color: inherit; opacity: 0.92; font-size: 12px; font-weight: 500; }
 .stats { display: flex; }
 .stats > div { display: flex; flex-direction: column-reverse; flex: 1; }

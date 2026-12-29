@@ -13,11 +13,11 @@ export function Dock({ page }: { page: string }) {
   return (
     <div className="dock">
       <nav aria-label="Main">
-        <button onClick={() => go(onMap || !lastCity ? "/" : `/explore?city=${encodeURIComponent(lastCity)}`)} aria-current={at("", "explore")} aria-label="Map"><Icon name="globe" /><span>Map</span></button>
-        <button onClick={() => go("/trips")} aria-current={at("trips", "trip", "join", "callback")} aria-label="Quests"><Icon name="flag" /><span>Quests</span></button>
-        <button onClick={() => go("/me")} aria-current={at("me")} aria-label="Passport"><Icon name="passport" /><span>Passport</span></button>
+        <button onClick={() => go(onMap || !lastCity ? "/" : `/explore?city=${encodeURIComponent(lastCity)}`)} aria-current={at("", "explore")} aria-label="Map" title="Map"><Icon name="globe" /><span>Map</span></button>
+        <button onClick={() => go("/trips")} aria-current={at("trips", "trip", "join", "callback")} aria-label="Quests" title="Quests"><Icon name="flag" /><span>Quests</span></button>
+        <button onClick={() => go("/me")} aria-current={at("me")} aria-label="Passport" title="Passport"><Icon name="passport" /><span>Passport</span></button>
       </nav>
-      <button className="ask" onClick={() => guide.open()} aria-label="Ask Pip"><Pip size={92} /></button>
+      <button className="ask" onClick={() => guide.open()} aria-label="Ask Pip" title="Ask Pip"><Pip size={92} /></button>
     </div>
   );
 }

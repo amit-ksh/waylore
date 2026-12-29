@@ -268,7 +268,7 @@ export default function WorldMap() {
   const { place, target, selected } = scene;
   const picked = selected ? scene.pins.find((p) => p.id === selected) : undefined;
   // Framed again when the first places arrive, when more than a handful are known, and when stops get their order.
-  const crowd = place ? `${scene.pins.length > 0}${scene.pins.length > 6}${scene.pins.find((p) => p.number)?.id ?? ""}` : "";
+  const crowd = place ? `${scene.pins.length > 0}${scene.pins.length > 6}${scene.pins.filter((p) => p.photo).length > 5}${scene.pins.find((p) => p.number)?.id ?? ""}` : "";
   const goal = `${place?.key ?? "globe"}|${selected ?? ""}|${target ? `${target.lat},${target.lng}|${lineKey}|${Boolean(here)}` : crowd}`;
   const went = useRef({ goal: "", at: 0 });
   useEffect(() => {
@@ -276,8 +276,9 @@ export default function WorldMap() {
     if (!view) return;
     const fresh = went.current.goal !== goal;
     const first = went.current.goal === "";
-    // Someone who has taken hold of the map keeps it, until they choose something new.
-    if (!fresh && touched.current > went.current.at) return void view.easeTo({ padding, duration: 300 });
+    // Someone who has taken hold of the map keeps it, until they choose something new. More places arriving is not that.
+    const chosen = goal.slice(0, goal.lastIndexOf("|")) !== went.current.goal.slice(0, went.current.goal.lastIndexOf("|"));
+    if ((!fresh || !chosen) && touched.current > went.current.at) return void view.easeTo({ padding, duration: 300 });
     if (target && !first && Date.now() - touched.current < 6000 && went.current.goal.startsWith(`${place?.key ?? "globe"}|${selected ?? ""}|${target.lat}`)) return;
     went.current = { goal, at: Date.now() };
 
