@@ -53,7 +53,8 @@ export default function City({ name }: { name: string }) {
   const { data: trip } = useQuery(convexQuery(api.trips.get, tripId ? { ...session.auth, tripId } : "skip"));
 
   const quests = new Map(trip?.quests.map((q) => [q.stop.externalId, q]));
-  const doneBy = (p: Place) => quests.get(p.externalId)?.checkins.some((c) => c.yours) ?? false;
+  const visitTo = (p: Place) => quests.get(p.externalId)?.checkins.find((c) => c.yours);
+  const doneBy = (p: Place) => Boolean(visitTo(p));
   const near = here && city?.lat !== undefined && metres(here, city) < 60_000 ? here : null;
   const gap = (p: Place) => (near ? metres(near, p) : Infinity);
   const dates = trip && `${trip.trip.startDate}/${trip.trip.endDate}`;
@@ -146,11 +147,11 @@ export default function City({ name }: { name: string }) {
       {open ? (
         <Panel key="place" label={open.name} snap={snap} onSnap={setSnap} peek={172} scrollKey={open._id} head={<PlaceHead place={open} gap={gap(open)} onClose={close} main={openQuest?.type === "main"} />}>
           <PlaceBody place={open} readAt={open.searchedAt} canAsk={Boolean(city?.researched)}>
-            {doneBy(open) ? (
+            {visitTo(open)?.method === "verified" ? (
               <p className="pill mint" style={{ justifySelf: "start", minHeight: 44, fontSize: 16 }}><Icon name="check" /> Quest done</p>
             ) : (
               <div className="row">
-                <button className="btn grow" disabled={accept.isPending} onClick={() => start(open, true)}>{openQuest ? "Carry on" : "Start quest"} <Xp n={worth.near} /></button>
+                <button className="btn grow" disabled={accept.isPending} onClick={() => start(open, true)}>{visitTo(open) ? "Go there for more" : openQuest ? "Carry on" : "Start quest"} <Xp n={worth.near - (visitTo(open)?.points ?? 0)} /></button>
                 {openQuest ? (
                   hearts && <button className="btn soft" style={{ padding: "0 18px", color: liked ? "var(--red)" : undefined }} aria-pressed={liked} aria-label={`Heart ${open.name}, ${hearts.length}`} onClick={() => heart.mutate({ ...session.auth, tripId: tripId!, externalId: open.externalId })}><Icon name="heart" full={liked} /> {hearts.length}</button>
                 ) : (

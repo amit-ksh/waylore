@@ -153,6 +153,8 @@ export default function WorldMap() {
         attributionControl: false,
         fadeDuration: 150,
         canvasContextAttributes: { antialias: !onPhone() },
+        // Phones have more pixels than the eye can use here, and fewer to draw keeps flights smooth.
+        pixelRatio: Math.min(devicePixelRatio, onPhone() ? 1.6 : 2),
       });
     } catch {
       setFailed(true);
@@ -180,11 +182,17 @@ export default function WorldMap() {
     // From far away Pip would only cover the city.
     const far = () => box.current?.classList.toggle("far", view.getZoom() < 9);
     far();
+    let tidied = 0;
     view.on("zoom", () => {
+      if (performance.now() - tidied < 140) return;
+      tidied = performance.now();
       far();
       makeRoom.current();
     });
-    view.on("moveend", () => makeRoom.current());
+    view.on("moveend", () => {
+      far();
+      makeRoom.current();
+    });
     for (const type of ["mousedown", "touchstart", "wheel"] as const) view.on(type, () => (touched.current = Date.now()));
 
     // The globe turns slowly until someone takes hold of it.
