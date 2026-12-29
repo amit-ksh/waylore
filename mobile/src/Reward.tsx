@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Modal, ScrollView, useWindowDimensions, View } from "react-native";
+import { Modal, ScrollView, StatusBar, useWindowDimensions, View } from "react-native";
 import { Canvas, Fill, Shader, Skia } from "@shopify/react-native-skia";
 import Animated, { Easing, FadeInDown, runOnJS, useAnimatedReaction, useAnimatedStyle, useDerivedValue, useReducedMotion, useSharedValue, withDelay, withRepeat, withTiming, ZoomIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -85,6 +85,7 @@ export default function Reward({ gained: quested, verified, before, had, dailies
   };
   return (
     <Modal visible={open} animationType={calm ? "none" : "fade"} statusBarTranslucent navigationBarTranslucent onRequestClose={() => leave()}>
+      <StatusBar barStyle="dark-content" />
       <View style={{ flex: 1, backgroundColor: c.lime }}>
         <Canvas style={{ position: "absolute", width: screen.width, height: screen.height }} pointerEvents="none"><Fill><Shader source={rays} uniforms={uniforms} /></Fill></Canvas>
         <ScrollView contentContainerStyle={{ flexGrow: 1, alignItems: "center", justifyContent: "center", gap: 15, padding: 22, paddingTop: inset.top + 18, paddingBottom: inset.bottom + 20 }}>

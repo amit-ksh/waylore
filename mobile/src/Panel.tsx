@@ -55,19 +55,26 @@ export function Panel({ label, head, snap = "half", onSnap, peek = 190, scrollKe
         y.value = withSpring(stops[best], { ...spring, velocity: e.velocityY });
         if (names[best] !== snap) scheduleOnRN(onSnap, names[best]);
       });
-    return Gesture.Simultaneous(pull, Gesture.Native());
+    // Only the list itself may move together with the panel. Rows of cards inside keep their own sideways swipe.
+    return { pull, list: Gesture.Native().simultaneousWithExternalGesture(pull) };
   }, [snap, full, rest.peek, rest.half, onSnap]);
   const onScroll = useAnimatedScrollHandler((e) => { scrolled.value = e.contentOffset.y; });
   const move = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
 
   return (
-    <GestureDetector gesture={gesture}>
+    <>
+    <GestureDetector gesture={gesture.pull}>
       <Animated.View accessibilityLabel={label} style={[{ position: "absolute", left: 0, right: 0, bottom: 0, height: full, backgroundColor: c.card, borderTopLeftRadius: 34, borderTopRightRadius: 34 }, shadow, { elevation: 16 }, move]}>
         <Pressable accessibilityRole="button" accessibilityLabel={snap === "peek" ? "Show more" : "Show the map"} onPress={() => onSnap(snap === "peek" ? "half" : "peek")} hitSlop={{ top: 8, bottom: 8 }} style={{ height: 26, alignItems: "center", justifyContent: "center" }}><View style={{ width: 42, height: 5, borderRadius: 3, backgroundColor: c.wellEdge }} /></Pressable>
         {head && <View style={{ paddingHorizontal: 18, paddingBottom: 14 }}>{head}</View>}
-        <Animated.ScrollView ref={list as never} onScroll={onScroll} scrollEventThrottle={16} scrollEnabled={snap === "full"} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: under + 40 }}>{children}</Animated.ScrollView>
+        <GestureDetector gesture={gesture.list}>
+          <Animated.ScrollView ref={list as never} onScroll={onScroll} scrollEventThrottle={16} scrollEnabled={snap === "full"} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: under + 40 }}>{children}</Animated.ScrollView>
+        </GestureDetector>
       </Animated.View>
     </GestureDetector>
+      {/* What scrolls under the dock fades out instead of showing around it. */}
+      <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: under + 10, zIndex: 17, elevation: 17, experimental_backgroundImage: "linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,1) 26%)" }} />
+    </>
   );
 }
 

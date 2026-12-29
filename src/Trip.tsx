@@ -30,8 +30,8 @@ export default function Trip({ tripId, tab, going }: { tripId: string; tab: stri
   const { data: live, isPending } = useQuery(convexQuery(api.trips.get, session.ready ? { ...session.auth, tripId } : "skip"));
   const online = useOnline();
   const kept = useKept(`trip:${tripId}`, live ?? undefined, isSaved(live?.trip.cityKey));
-  // Online, only the server says who may see a trip.
-  const data = live ?? (online ? undefined : kept);
+  // What is saved shows until the server answers. If it says no, that is the answer.
+  const data = live === null && online ? undefined : (live ?? kept);
   if (session.ready && data) return <Open data={data} tripId={tripId as Id<"trips">} tab={tab} going={going} />;
   return <Shut wait={!session.ready ? "sign" : isPending ? "load" : ""} />;
 }

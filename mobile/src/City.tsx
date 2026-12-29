@@ -75,7 +75,7 @@ export default function City({ name }: { name: string }) {
   const picks = wanted.slice(0, 12);
   const rest = near ? wanted.slice(12).sort((a, b) => gap(a) - gap(b)) : wanted.slice(12);
   const open = data?.places.find((p) => p._id === openId);
-  const written = all.filter((p) => p.url).length;
+  const written = wanted.filter((p) => p.url).length;
 
   const pick = (id: string) => {
     setOpenId(id);
@@ -168,7 +168,7 @@ export default function City({ name }: { name: string }) {
                 <H1 size={23} numberOfLines={1}>{loading && !all.length ? "Scouting the city" : `${wanted.length} ${filter === "event" ? (wanted.length === 1 ? "event" : "events") : wanted.length === 1 ? "side quest" : "side quests"}`}</H1>
                 <Quiet numberOfLines={1}>{loading ? (all.length ? "Pip is still reading" : "Finding what's around") : written ? `${written} that people write about` : city?.country}</Quiet>
               </View>
-              {data && !failed && online && (trip && !roaming ? <Btn small tone="dark" label="Open trip" onPress={() => go(`/trip/${tripId}`)} /> : <Btn small tone="dark" label="Plan a trip" onPress={askDates} />)}
+              {data && !failed && (trip && (!roaming || !online) ? <Btn small tone="dark" label="Open trip" onPress={() => go(`/trip/${tripId}`)} /> : online ? <Btn small tone="dark" label="Plan a trip" onPress={askDates} /> : null)}
             </View>
           }
         >

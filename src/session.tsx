@@ -45,7 +45,7 @@ function useProfile(auth: { guest?: string }, allowed: boolean, suggested: strin
   // Without a connection the last known person is used, so a saved trip still opens.
   const online = useOnline();
   const kept = useKept("me", me.data ?? undefined, true);
-  const who = me.data ?? (online ? undefined : kept);
+  const who = me.data === null ? undefined : (me.data ?? kept);
   return {
     ready: Boolean(who) && (allowed || !online),
     name: who?.name ?? "",

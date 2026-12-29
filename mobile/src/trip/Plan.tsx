@@ -143,7 +143,7 @@ function Collage({ plan, city }: { plan: TripData["plans"][number]; city: Pictur
   const own = plan.stops.flatMap((x) => (x.stop.photo ? [x.stop.photo] : [])).slice(0, 3);
   const [a, b, d] = own.length ? own : [city];
   return (
-    <View style={{ height: 150, borderRadius: 18, overflow: "hidden", flexDirection: "row", gap: 4, backgroundColor: c.lime }}>
+    <View style={{ height: 104, borderRadius: 18, overflow: "hidden", flexDirection: "row", gap: 4, backgroundColor: c.lime }}>
       <Photo photo={a} kind="flag" style={{ flex: 2 }} />
       {b && <View style={{ flex: 1, gap: 4 }}><Photo photo={b} style={{ flex: 1 }} />{d && <Photo photo={d} style={{ flex: 1 }} />}</View>}
     </View>

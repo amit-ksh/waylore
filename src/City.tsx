@@ -70,7 +70,7 @@ export default function City({ name }: { name: string }) {
   const picks = wanted.slice(0, 12);
   const rest = near ? wanted.slice(12).sort((a, b) => gap(a) - gap(b)) : wanted.slice(12);
   const open = data?.places.find((p) => p._id === openId);
-  const written = all.filter((p) => p.url).length;
+  const written = wanted.filter((p) => p.url).length;
 
   const pick = (id: string) => {
     setOpenId(id);
@@ -183,7 +183,7 @@ export default function City({ name }: { name: string }) {
                 <h1 className="clip" style={{ fontSize: 23 }}>{loading && !all.length ? "Scouting the city" : `${wanted.length} ${filter === "event" ? (wanted.length === 1 ? "event" : "events") : wanted.length === 1 ? "side quest" : "side quests"}`}</h1>
                 <p className="small quiet clip">{loading ? (all.length ? "Pip is still reading what people recommend" : "Finding what's around") : written ? `${written} that people write about` : city?.country}</p>
               </div>
-              {data && !failed && (trip && !roaming ? <button className="btn small dark" onClick={() => go(`/trip/${tripId}`)}>Open trip</button> : <button className="btn small dark" onClick={askDates}>Plan a trip</button>)}
+              {data && !failed && (trip && (!roaming || !online) ? <button className="btn small dark" onClick={() => go(`/trip/${tripId}`)}>Open trip</button> : online && <button className="btn small dark" onClick={askDates}>Plan a trip</button>)}
             </div>
           }
         >

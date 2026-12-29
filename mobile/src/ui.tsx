@@ -183,15 +183,19 @@ export function Waiting({ height }: { height: number }) {
 }
 
 /** A sheet over everything, for one short task. */
-export function Sheet({ open, onClose, title, footer, children }: { open: boolean; onClose: () => void; title: string; footer?: ReactNode; children: ReactNode }) {
+export function Sheet({ open, onClose, title, footer, follow, children }: { follow?: string; open: boolean; onClose: () => void; title: string; footer?: ReactNode; children: ReactNode }) {
   const inset = useSafeAreaInsets();
+  const list = useRef<{ scrollToEnd: (o: { animated: boolean }) => void } | null>(null);
+  // When `follow` changes there is something new at the end, which should come into view as it grows.
+  const until = useRef(0);
+  useEffect(() => void (until.current = follow ? Date.now() + 60_000 : 0), [follow]);
   return (
     <Modal visible={open} transparent animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: "flex-end" }}>
         <Pressable accessibilityLabel="Close" style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(16,19,15,0.45)" }]} onPress={onClose} />
         <View style={{ maxHeight: "90%", backgroundColor: "#fff", borderTopLeftRadius: 34, borderTopRightRadius: 34, paddingTop: 18 }}>
           <View style={[s.row, s.apart, { paddingHorizontal: 20, paddingBottom: 12 }]}><H2 size={22} style={s.grow}>{title}</H2><Round icon="close" label="Close" onPress={onClose} /></View>
-          <ScrollView style={{ flexGrow: 0 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, gap: 18, paddingBottom: footer ? 12 : inset.bottom + 22 }}>{children}</ScrollView>
+          <ScrollView ref={list as never} onScrollBeginDrag={() => (until.current = 0)} onContentSizeChange={() => Date.now() < until.current && list.current?.scrollToEnd({ animated: true })} style={{ flexGrow: 0 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, gap: 18, paddingBottom: footer ? 12 : inset.bottom + 22 }}>{children}</ScrollView>
           {footer && <View style={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: inset.bottom + 14 }}>{footer}</View>}
         </View>
       </KeyboardAvoidingView>

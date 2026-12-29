@@ -111,7 +111,7 @@ function useProfile(auth: { guest?: string }, allowed: boolean, suggested: strin
   }, [missing, mutate, auth.guest, suggested]);
   const online = useOnline();
   const kept = useKept("me", me.data ?? undefined, true);
-  const who = me.data ?? (online ? undefined : kept);
+  const who = me.data === null ? undefined : (me.data ?? kept);
   return { ready: Boolean(who) && (allowed || !online), name: who?.name ?? "", points: who?.points ?? 0, rename: (name: string) => mutate({ ...auth, name }) };
 }
 

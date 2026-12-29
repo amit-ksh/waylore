@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import { Pressable, View } from "react-native";
+import { Keyboard, Pressable, View } from "react-native";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { convexQuery, useConvexAction, useConvexMutation } from "@convex-dev/react-query";
 import { api } from "../../convex/_generated/api";
@@ -50,7 +50,7 @@ export function GuideProvider({ children }: { children: ReactNode }) {
   return (
     <Context.Provider value={value}>
       {children}
-      <Sheet open={open} onClose={close} title={subject ? `Ask Pip about ${subject.cityName}` : "Ask Pip"} footer={ready ? <AskBar talk={talk} mic={mine.length > 0} /> : undefined}>
+      <Sheet open={open} onClose={close} title={subject ? `Ask Pip about ${subject.cityName}` : "Ask Pip"} follow={mine.length > 1 || talk.ask.isPending ? `${mine.length}${talk.ask.isPending}` : undefined} footer={ready ? <AskBar talk={talk} mic={mine.length > 0} /> : undefined}>
         {!online ? <Says pose="sleep" text="I need a connection to look things up. Ask me again when you have a signal." />
           : !subject ? <><Says pose="wave" text="Which city are you curious about? Take me there first." /><CitySearch onDone={close} /></>
           : !subject.enabled ? <Says pose="oops" text={`I look answers up on the web, and I do that for two cities for now. ${subject.cityName} is not one of them.`} />
@@ -73,6 +73,7 @@ function useTalk(subject: Subject | null, first: string, open: boolean, onAsked:
     },
   });
   const send = (question: string) => {
+    Keyboard.dismiss();
     if (question.trim() && subject) ask.mutate({ cityKey: subject.cityKey, question: question.trim() });
   };
   useEffect(() => {

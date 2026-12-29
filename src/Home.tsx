@@ -5,7 +5,7 @@ import CitySearch from "./CitySearch";
 import { Hud, Level } from "./Hud";
 import { go } from "./lib";
 import { Panel } from "./Panel";
-import { useOnline, useSavedCities } from "./offline";
+import { useKept, useOnline, useSavedCities } from "./offline";
 import { useSession } from "./session";
 import { useToday } from "./Today";
 import { Icon, Logo, Photo, Ring, Toy } from "./ui";
@@ -15,7 +15,8 @@ import { useScene, type Pin } from "./world/scene";
 export default function Home() {
   const session = useSession();
   const { data: cities } = useQuery(convexQuery(api.cities.recent, {}));
-  const { data: trips } = useQuery(convexQuery(api.trips.mine, session.ready ? session.auth : "skip"));
+  const live = useQuery(convexQuery(api.trips.mine, session.ready ? session.auth : "skip")).data;
+  const trips = useKept("trips", live, useSavedCities().length > 0);
   const open = (key: string) => go(`/explore?city=${encodeURIComponent(key)}`);
   const pins = (cities ?? []).flatMap((c): Pin[] => (c.lat === undefined || c.lng === undefined ? [] : [{ id: c.key, name: c.name, lat: c.lat, lng: c.lng, kind: "city", photo: c.photo, rank: 1 }]));
   useScene({ place: null, pins, onPick: open }, [pins.map((p) => p.id + Boolean(p.photo)).join()]);

@@ -47,7 +47,8 @@ export function DatesSheet({ open, onClose, onPick, start = "", end = "", action
               return (
                 <Pressable key={i} accessibilityRole="button" accessibilityLabel={new Date(`${d}T00:00:00`).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })} accessibilityState={{ selected: edge, disabled: past }} disabled={past} onPress={() => pick(d)} style={{ flex: 1, height: 44, alignItems: "center", justifyContent: "center" }}>
                   {inside && <View style={{ position: "absolute", top: 0, bottom: 0, left: d === from ? "50%" : 0, right: d === last ? "50%" : 0, backgroundColor: "#f0fbbf" }} />}
-                  <View style={{ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: edge ? c.ink : "transparent" }}><T w={600} color={edge ? c.lime : past ? "#a9b0a2" : c.ink} maxFontSizeMultiplier={1.1}>{n}</T></View>
+                  {/* A new view when chosen: Android keeps the old square outline otherwise. */}
+                  <View key={edge ? "chosen" : "plain"} style={{ width: 42, height: 42, borderRadius: 21, overflow: "hidden", alignItems: "center", justifyContent: "center", backgroundColor: edge ? c.ink : "transparent" }}><T w={600} color={edge ? c.lime : past ? "#a9b0a2" : c.ink} maxFontSizeMultiplier={1.1}>{n}</T></View>
                 </Pressable>
               );
             })}

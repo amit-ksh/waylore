@@ -2,6 +2,7 @@ import { Camera, GeoJSONSource, Layer, Map as MapView, Marker, type CameraRef, t
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Linking, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming, ZoomIn } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CHECKIN_METRES, metres } from "../../../convex/lib/geo";
 import { circle, framing, type Point } from "../../../shared/camera";
 import { kindName, type Kind } from "../../../shared/play";
@@ -70,14 +71,17 @@ export default function WorldMap() {
   const inset = useInset();
   const here = useHere();
   const screen = useWindowDimensions();
+  const edge = useSafeAreaInsets();
   const calm = useReducedMotion();
   const camera = useRef<CameraRef>(null);
   const map = useRef<MapRef>(null);
   const [view, setView] = useState({ zoom: 13, bearing: -14 });
   const touched = useRef(0);
+  const pad = useRef({ top: 0, bottom: 0, left: 0, right: 0 });
   const { place, target, selected, pins } = scene;
   const room = { ...inset, left: 0 };
   const padding = { top: Math.round(inset.top), bottom: Math.round(inset.bottom), left: 0, right: 0 };
+  pad.current = padding;
 
   // --- one rule for the camera, as on the website ---
   const lineKey = scene.line ? `${scene.line.length}:${scene.line[0]}:${scene.line.at(-1)}` : "";
@@ -102,7 +106,7 @@ export default function WorldMap() {
       const points: Point[] = [target];
       for (let i = 0; i < line.length; i += 2) points.push({ lng: line[i], lat: line[i + 1] });
       if (here && metres(here, target) < 60_000) points.push(here);
-      to = framing(screen, points, room, 45, 0, 16.6);
+      to = framing(screen, points, { ...room, top: room.top + 44 }, 45, 0, 16.6);
     } else {
       const picked = selected ? pins.find((p) => p.id === selected) : undefined;
       const near = pins.filter((p) => metres(p, place) < 9000 || p.number).sort((a, b) => b.rank - a.rank).slice(0, 12);
@@ -120,14 +124,15 @@ export default function WorldMap() {
     setMapTools({
       tilt: () => {
         tilted = !tilted;
-        void map.current?.getCenter().then((center) => camera.current?.easeTo({ center, pitch: tilted ? TILT : 0, bearing: tilted ? -14 : 0, duration: 700 }));
+        // Seen from above the ground takes more room, so step back a little.
+        void map.current?.getViewState().then(({ center, zoom }) => camera.current?.easeTo({ center, zoom: zoom + (tilted ? 0.4 : -0.4), pitch: tilted ? TILT : 0, bearing: tilted ? -14 : 0, padding: pad.current, duration: 700 }));
         return tilted;
       },
       findMe: async () => {
         const at = await followMe();
         if (at) {
           touched.current = Date.now() + 1;
-          camera.current?.flyTo({ center: [at.lng, at.lat], zoom: 15.5, duration: 1400 });
+          camera.current?.flyTo({ center: [at.lng, at.lat], zoom: 15.5, padding: pad.current, duration: 1400 });
         }
         return Boolean(at);
       },
@@ -198,6 +203,8 @@ export default function WorldMap() {
         ))}
         {place && here && <Marker id="you" lngLat={[here.lng, here.lat]} anchor="bottom"><You /></Marker>}
       </MapView>
+      {/* Keeps the clock and signal readable over the map. */}
+      {place && <View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, height: edge.top + 16, experimental_backgroundImage: "linear-gradient(to bottom, rgba(255,255,255,0.95) 45%, rgba(255,255,255,0))" }} />}
       <Globe pins={place ? [] : pins} onPick={scene.onPick} top={inset.top} bottom={inset.bottom} shown={!place} to={place} />
       {place && (
         <Pressable accessibilityRole="link" onPress={() => Linking.openURL("https://openfreemap.org")} style={{ position: "absolute", left: 10, bottom: inset.bottom + 5, paddingHorizontal: 8, paddingVertical: 1, borderRadius: 99, backgroundColor: "rgba(255,255,255,0.8)" }}><T size={10} color={c.ink2} allowFontScaling={false}>OpenFreeMap © OpenMapTiles, data © OpenStreetMap</T></Pressable>

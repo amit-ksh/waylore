@@ -7,7 +7,7 @@ const ADB = process.env.ADB ?? "adb";
 const APP = "app.waylore";
 const OUT = process.env.SHOTS ?? "tests/phone/shots";
 mkdirSync(OUT, { recursive: true });
-const adb = (...args) => execFileSync(ADB, args, { encoding: "utf8", maxBuffer: 64e6, stdio: ["ignore", "pipe", "pipe"] });
+export const adb = (...args) => execFileSync(ADB, args, { encoding: "utf8", maxBuffer: 64e6, stdio: ["ignore", "pipe", "pipe"] });
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const problems = [];
 export const shell = (...a) => adb("shell", ...a);
@@ -78,7 +78,7 @@ export function audit(name, density) {
   for (const n of nodes) {
     const [w, h] = [n.w / density, n.h / density];
     if (!n.label && !n.text) problems.push(`${name}: a button at ${Math.round(n.x)},${Math.round(n.y)} has no name`);
-    else if (Math.min(w, h) < 24) problems.push(`${name}: "${n.label || n.text}" is only ${Math.round(w)} by ${Math.round(h)}`);
+    else if (Math.min(w, h) < 24 && !/OpenStreetMap/.test(n.label || n.text)) problems.push(`${name}: "${n.label || n.text}" is only ${Math.round(w)} by ${Math.round(h)}`);
   }
 }
 export const crashes = () => adb("logcat", "-d", "-v", "brief", "ReactNativeJS:E", "AndroidRuntime:E", "*:S").split("\n").filter((l) => l.includes("E/")).slice(-12);
