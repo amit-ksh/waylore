@@ -8,6 +8,8 @@ const GARDEN = "Green Garden is loved for its glass house and quiet morning walk
 const DOSA = "Dosa Corner has served crisp dosas to long queues for decades.";
 const FAIR = "The Winter Flower Fair returns to the city this January.";
 
+// Real pages open with menus and preamble well before the first place name.
+const INTRO = "Plan your visit with our latest guide to the city and the many things around it. ".repeat(8) + "\n\n";
 const counts = {};
 const seen = [];
 
@@ -36,14 +38,15 @@ export function startStub(port = PORT) {
       }
       const text = url.searchParams.get("text");
       if (text.includes("nowhere")) return send({ features: [] });
-      if (text.includes(",")) return send({ features: [{ properties: { lat: CITY.lat + 0.001, lon: CITY.lon + 0.001, result_type: "amenity", rank: { confidence: 0.9 } } }] });
+      if (text.includes(",")) return send({ features: [{ properties: { name: text.split(",")[0], lat: CITY.lat + 0.001, lon: CITY.lon + 0.001, result_type: "amenity", rank: { confidence: 0.9 } } }] });
       return send({ features: [{ properties: { city: text.replace(/\b\w/g, (c) => c.toUpperCase()), country: "Testland", ...CITY } }] });
     }
 
     if (host === "api.firecrawl.dev") {
       const { query } = JSON.parse(raw);
-      const events = query.startsWith("events in");
-      return send({ success: true, data: { web: [{ url: events ? "https://example.org/events" : "https://example.org/guide", title: "Guide", markdown: events ? FAIR : `${PALACE}\n\n${GARDEN}\n\n${DOSA}` }] } });
+      if (query.includes("flaky")) return send({ error: "down" }, 500);
+      const events = query.startsWith("events");
+      return send({ success: true, data: { web: [{ url: events ? "https://example.org/events" : "https://example.org/guide", title: "Guide", markdown: events ? `${INTRO}${FAIR}` : `${INTRO}${PALACE}\n\n${GARDEN}\n\n${DOSA}` }] } });
     }
 
     if (host === "api.fireworks.ai") {
@@ -51,7 +54,7 @@ export function startStub(port = PORT) {
       const user = messages[1].content;
       const reply = (value) => send({ choices: [{ message: { content: JSON.stringify(value) } }] });
       const page = /<page url="([^"]+)">/.exec(user)?.[1];
-      if (user.startsWith("List up to 12")) {
+      if (user.startsWith("List up to 12") || user.startsWith("List up to 8")) {
         if (page.endsWith("events")) return reply({ ideas: [{ name: "Winter Flower Fair", kind: "event", quote: FAIR, url: page }] });
         return reply({
           ideas: [

@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalAction, type ActionCtx } from "./_generated/server";
-import { geoCache, ideasCache, locateCache, placesCache, searchCache } from "./lib/caches";
+import { eventsCache, geoCache, ideasCache, locateCache, placesCache, searchCache } from "./lib/caches";
 import type { Idea } from "./lib/ideas";
 import type { Stop } from "./lib/planner";
 import { report } from "./lib/report";
@@ -33,12 +33,22 @@ export const loadCity = internalAction({
       const places = await placesCache.fetch(ctx, { lat: geo.lat, lng: geo.lng });
       await ctx.runMutation(internal.cities.savePlaces, { cityKey: key, places });
 
-      if (await ctx.runMutation(internal.cities.claimResearch, { key })) {
-        const query = normalize(`best things to do, food and events in ${geo.name} ${geo.country}`);
-        const ideas = await ideasCache.fetch(ctx, { city: geo.name, query });
-        await ctx.runMutation(internal.cities.savePlaces, { cityKey: key, places: await locate(ctx, ideas, geo) });
+      // The places are usable on their own, so a failed web search does not fail the city.
+      let webError: string | undefined;
+      let releaseSlot = false;
+      const slot = await ctx.runMutation(internal.cities.claimResearch, { key });
+      if (slot) {
+        try {
+          const query = normalize(`best things to do, food and events in ${geo.name} ${geo.country}`);
+          const ideas = await ideasCache.fetch(ctx, { city: geo.name, query });
+          await ctx.runMutation(internal.cities.savePlaces, { cityKey: key, places: await locate(ctx, ideas, geo) });
+        } catch (e) {
+          await report("research", e);
+          webError = "Web ideas could not be loaded. The places below still work.";
+          releaseSlot = slot === "new";
+        }
       }
-      await ctx.runMutation(internal.cities.finish, { key, name: geo.name, country: geo.country });
+      await ctx.runMutation(internal.cities.finish, { key, name: geo.name, country: geo.country, webError, releaseSlot });
     } catch (e) {
       await report("loadCity", e);
       await ctx.runMutation(internal.cities.finish, { key, error: message(e) });
@@ -77,9 +87,9 @@ export const loadEvents = internalAction({
   args: { cityKey: v.string(), city: v.string(), start: v.string(), end: v.string() },
   handler: async (ctx, { cityKey, city, start, end }) => {
     try {
-      const query = normalize(`events in ${city} from ${start} to ${end}`);
-      const ideas = await ideasCache.fetch(ctx, { city, query });
-      const places = ideas.filter((i) => i.kind === "event");
+      const month = new Date(`${start}T00:00:00Z`).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+      const query = normalize(`events and festivals in ${city} ${month}`);
+      const places = await eventsCache.fetch(ctx, { city, query, start, end });
       await ctx.runMutation(internal.cities.savePlaces, { cityKey, places });
     } catch (e) {
       await report("loadEvents", e);

@@ -38,6 +38,11 @@ describe("planner", () => {
     expect(ids(first)).toEqual(expect.arrayContaining(["e", "b"]));
     expect(first.reasons.join(" ")).toContain("gardens");
   });
+  it("leaves a place far outside the city out unless the crew hearts it", () => {
+    const far = { stop: { externalId: "far", name: "Rose Park", kind: "sight" as const, lat: 12.75, lng: 77.57, url: "https://x.org" }, hearts: 0 };
+    expect(ids(buildPlans([...all, far], wishes, 1)[0])).not.toContain("far");
+    expect(ids(buildPlans([...all, { ...far, hearts: 3 }], wishes, 1)[0])).toContain("far");
+  });
   it("never repeats a stop across days", () => {
     for (const plan of buildPlans(all, wishes, 2)) expect(new Set(ids(plan)).size).toBe(plan.stops.length);
   });

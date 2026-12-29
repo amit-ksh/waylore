@@ -1,4 +1,5 @@
-import { internalAction } from "./_generated/server";
+import { env, internalAction } from "./_generated/server";
+import { report } from "./lib/report";
 import { endpoint, extractWishes, geocodeCity, key, placesNear, searchWeb } from "./lib/services";
 
 const attempt = async (call: () => Promise<string>) => {
@@ -31,6 +32,11 @@ export const services = internalAction({
       fireworks: await attempt(async () => {
         const wishes = await extractWishes("I love gardens and street food, and I am vegetarian.");
         return wishes?.interests.length ? `ok: heard ${wishes.interests.join(", ")}` : "FAILED: reply had no interests";
+      }),
+      sentry: await attempt(async () => {
+        if (!env.SENTRY_DSN) return "FAILED: SENTRY_DSN is not set on the Convex deployment";
+        const status = await report("serviceCheck", "Test event from check:services");
+        return status === 200 ? "ok: test event accepted" : `FAILED: status ${status ?? "no response"}`;
       }),
       assemblyai: await attempt(async () => {
         const res = await fetch(endpoint("https://api.assemblyai.com/v2/transcript?limit=1"), { headers: { authorization: key("ASSEMBLYAI_API_KEY") } });

@@ -2,7 +2,8 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation, mutation, query } from "./_generated/server";
 import { stop } from "./schema";
-import { MAX_SEARCH_CITIES, STALE_JOB, TTL, normalize } from "./lib/rules";
+import { metres } from "./lib/geo";
+import { MAX_SEARCH_CITIES, STALE_JOB, TTL, mentions, normalize } from "./lib/rules";
 import { limits, searchPool } from "./lib/queue";
 
 export const get = query({
@@ -53,7 +54,13 @@ export const savePlaces = internalMutation({
   handler: async (ctx, { cityKey, places }) => {
     const stored = await ctx.db.query("places").withIndex("by_city", (q) => q.eq("cityKey", cityKey)).take(300);
     for (const p of places) {
-      const old = stored.find((x) => x.externalId === p.externalId) ?? stored.find((x) => normalize(x.name) === normalize(p.name));
+      // An event is never merged with a place, even one of the same name such as its venue.
+      const alike = stored.filter((x) => (x.kind === "event") === (p.kind === "event"));
+      const old =
+        alike.find((x) => x.externalId === p.externalId) ??
+        alike.find((x) => normalize(x.name) === normalize(p.name)) ??
+        // "Lalbagh" and "Lalbagh Botanical Gardens" on the same spot are one place.
+        alike.find((x) => x.kind !== "food" && p.kind !== "food" && metres(x, p) < 300 && mentions(x.name, p.name, cityKey));
       if (old) {
         await ctx.db.patch("places", old._id, {
           ...p,
@@ -77,16 +84,21 @@ export const finish = internalMutation({
     name: v.optional(v.string()),
     country: v.optional(v.string()),
     error: v.optional(v.string()),
+    // Set when the places loaded but the web research did not.
+    webError: v.optional(v.string()),
+    releaseSlot: v.optional(v.boolean()),
   },
-  handler: async (ctx, { key, name, country, error }) => {
+  handler: async (ctx, { key, name, country, error, webError, releaseSlot }) => {
     const city = await ctx.db.query("cities").withIndex("by_key", (q) => q.eq("key", key)).unique();
     if (!city) return;
     await ctx.db.patch("cities", city._id, {
       status: error ? "error" : "ready",
-      error,
+      error: error ?? webError,
       name: name ?? city.name,
       country: country ?? city.country,
-      fetchedAt: Date.now(),
+      researched: releaseSlot ? false : city.researched,
+      // A failed research is tried again on a visit a few minutes later.
+      fetchedAt: webError ? Date.now() - TTL.web + STALE_JOB : Date.now(),
     });
   },
 });
@@ -97,13 +109,13 @@ export const claimResearch = internalMutation({
   handler: async (ctx, { key }) => {
     const city = await ctx.db.query("cities").withIndex("by_key", (q) => q.eq("key", key)).unique();
     if (!city) return false;
-    if (city.researched) return true;
+    if (city.researched) return "held" as const;
     const used = await ctx.db
       .query("cities")
       .withIndex("by_researched", (q) => q.eq("researched", true))
       .take(MAX_SEARCH_CITIES);
     if (used.length >= MAX_SEARCH_CITIES) return false;
     await ctx.db.patch("cities", city._id, { researched: true });
-    return true;
+    return "new" as const;
   },
 });

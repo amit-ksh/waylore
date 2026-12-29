@@ -16,6 +16,8 @@ const away = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m /
 
 export default function Quests({ data, tripId }: TabProps) {
   const session = useSession();
+  // Main quest first, then side quests, each in day order.
+  const quests = [...data.quests].sort((a, b) => a.type.localeCompare(b.type) || a.day - b.day || a.order - b.order);
   const [picked, setPicked] = useState<string>();
   const [you, setYou] = useState<Position | null>(null);
   const [photo, setPhoto] = useState<File | null>(null);
@@ -23,7 +25,7 @@ export default function Quests({ data, tripId }: TabProps) {
   const city = useQuery(convexQuery(api.cities.get, { key: data.trip.cityKey }));
 
   const mine = (q: TripData["quests"][number]) => q.checkins.find((c) => c.yours);
-  const current = data.quests.find((q) => q._id === picked) ?? data.quests.find((q) => !mine(q)) ?? data.quests[0];
+  const current = quests.find((q) => q._id === picked) ?? quests.find((q) => !mine(q)) ?? quests[0];
   const done = data.quests.filter(mine).length;
 
   const uploadUrl = useConvexMutation(api.checkins.uploadUrl);
@@ -66,7 +68,7 @@ export default function Quests({ data, tripId }: TabProps) {
       <div className="bar"><motion.i initial={{ width: 0 }} animate={{ width: `${(done / data.quests.length) * 100}%` }} /></div>
       <div className="questgrid">
         <div className="map-area">
-          <RouteMap quests={data.quests} you={you} selected={current._id} onSelect={setPicked} />
+          <RouteMap quests={quests} you={you} selected={current._id} onSelect={setPicked} />
         </div>
         <div className="stack-col detail-area">
           <AnimatePresence mode="wait">
@@ -111,7 +113,7 @@ export default function Quests({ data, tripId }: TabProps) {
           <Guide cityKey={data.trip.cityKey} enabled={Boolean(city.data?.city.researched)} about={current.stop.name} />
         </div>
           <ul className="questlist list-area">
-            {data.quests.map((q) => (
+            {quests.map((q) => (
               <li key={q._id}>
                 <button className={`glass quest ${q._id === current._id ? "on" : ""}`} onClick={() => { setPicked(q._id); }} aria-pressed={q._id === current._id}>
                   <span className={`dot ${q.stop.kind}`} />

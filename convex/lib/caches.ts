@@ -11,8 +11,9 @@ type Cached<Args extends Record<string, unknown>, Result> = ActionCache<Function
 const store = components.actionCache;
 
 export const geoCache: Cached<{ name: string }, City | null> = new ActionCache(store, { action: internal.external.geocode, name: "geo-v1", ttl: TTL.geo });
-export const placesCache: Cached<{ lat: number; lng: number }, Place[]> = new ActionCache(store, { action: internal.external.places, name: "places-v1", ttl: TTL.geo });
+export const placesCache: Cached<{ lat: number; lng: number }, Place[]> = new ActionCache(store, { action: internal.external.places, name: "places-v3", ttl: TTL.geo });
 export const searchCache: Cached<{ query: string }, Page[]> = new ActionCache(store, { action: internal.external.search, name: "search-v1", ttl: TTL.web });
-export const ideasCache: Cached<{ city: string; query: string }, Idea[]> = new ActionCache(store, { action: internal.external.ideas, name: "ideas-v1", ttl: TTL.web });
-export const locateCache: Cached<{ name: string; city: string; lat: number; lng: number }, { lat: number; lng: number } | null> = new ActionCache(store, { action: internal.external.locate, name: "locate-v1", ttl: TTL.geo });
+export const ideasCache: Cached<{ city: string; query: string }, Idea[]> = new ActionCache(store, { action: internal.external.ideas, name: "ideas-v4", ttl: TTL.web });
+export const locateCache: Cached<{ name: string; city: string; lat: number; lng: number }, { lat: number; lng: number } | null> = new ActionCache(store, { action: internal.external.locate, name: "locate-v2", ttl: TTL.geo });
 export const costsCache: Cached<{ city: string; places: { id: string; name: string; kind: string }[] }, Costs | null> = new ActionCache(store, { action: internal.external.costs, name: "costs-v1", ttl: TTL.answer });
+export const eventsCache: Cached<{ city: string; query: string; start: string; end: string }, Idea[]> = new ActionCache(store, { action: internal.external.events, name: "events-v3", ttl: TTL.web });

@@ -12,14 +12,21 @@ export const TTL = {
   unknown: 1 * DAY,
 };
 
-/** Cache key form: lower case, no punctuation, single spaces. Works in any script. */
-export function normalize(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")
-    .trim()
-    .slice(0, 200);
+/** Lower case, no punctuation, single spaces. Works in any script. Use this to search whole pages. */
+export function words(text: string): string {
+  return text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
 }
+
+/** True when the text uses at least one telling word of the name, so a quote or pin is about that place. */
+export function mentions(text: string, name: string, city = ""): boolean {
+  const skip = new Set([...words(city).split(" "), "the", "and", "shree", "sri"]);
+  const telling = words(name).split(" ").filter((w) => w.length >= 3 && !skip.has(w));
+  const hay = ` ${words(text)} `;
+  return (telling.length ? telling : [words(name)]).some((w) => hay.includes(` ${w} `));
+}
+
+/** Cache key form, capped in length. Never search inside this: it cuts long text off. */
+export const normalize = (text: string) => words(text).slice(0, 200);
 
 export function answerTtl(question: string): number {
   return /\b(open|opens|close|closes|closed|hours?|timings?|price|cost|fee|ticket|today|tonight|weekend|events?)\b/i.test(question)

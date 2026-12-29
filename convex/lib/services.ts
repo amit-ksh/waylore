@@ -1,6 +1,6 @@
 // Thin clients for the three outside services. Only actions call these.
 import { env } from "../_generated/server";
-import { jsonObject, plainText } from "./rules";
+import { jsonObject, mentions, plainText } from "./rules";
 
 /** In automated tests every outside host is replaced by one local stub. */
 export const endpoint = (real: string) => (env.SERVICES_STUB_URL ? `${env.SERVICES_STUB_URL}/${new URL(real).host}${new URL(real).pathname}` : real);
@@ -35,7 +35,11 @@ export async function geocodeCity(name: string): Promise<City | null> {
 
 export async function placesNear(lat: number, lng: number): Promise<Place[]> {
   const groups: Array<[Place["kind"], string]> = [
-    ["sight", "tourism.sights,tourism.attraction"],
+    // Plain "tourism.sights" is mostly statues and memorials, so the kinds worth a visit are named.
+    [
+      "sight",
+      "tourism.attraction,tourism.sights.place_of_worship,tourism.sights.castle,tourism.sights.fort,tourism.sights.archaeological_site,entertainment.museum",
+    ],
     ["food", "catering.restaurant,catering.cafe"],
     ["activity", "entertainment,leisure.park"],
   ];
@@ -44,14 +48,15 @@ export async function placesNear(lat: number, lng: number): Promise<Place[]> {
     const url = new URL(endpoint("https://api.geoapify.com/v2/places"));
     url.search = new URLSearchParams({
       categories,
-      filter: `circle:${lng},${lat},10000`,
+      filter: `circle:${lng},${lat},12000`,
       bias: `proximity:${lng},${lat}`,
       limit: "20",
       apiKey: key("GEOAPIFY_API_KEY"),
     }).toString();
     const features = (await json(await fetch(url), "Geoapify")).features ?? [];
     for (const { properties: p } of features) {
-      if (p?.name) out.push({ name: p.name, kind, lat: p.lat, lng: p.lon, externalId: p.place_id });
+      // Statues and city signs are not worth a stop.
+      if (p?.name && !(kind === "sight" && /\b(statue|logo)\b/i.test(p.name))) out.push({ name: p.name, kind, lat: p.lat, lng: p.lon, externalId: p.place_id });
     }
   }
   return out;
@@ -75,35 +80,43 @@ export async function locatePlace(name: string, city: string, lat: number, lng: 
   url.search = new URLSearchParams({
     text: `${name}, ${city}`,
     filter: `circle:${lng},${lat},30000`,
-    limit: "1",
+    bias: `proximity:${lng},${lat}`,
+    limit: "3",
     apiKey: key("GEOAPIFY_API_KEY"),
   }).toString();
-  const p = (await json(await fetch(url), "Geoapify")).features?.[0]?.properties;
-  // A match for only the city would put the pin in the wrong place.
-  if (!p || p.result_type === "city" || (p.rank?.confidence ?? 1) < 0.3) return null;
-  return { lat: Number(p.lat), lng: Number(p.lon) };
+  const features: any[] = (await json(await fetch(url), "Geoapify")).features ?? [];
+  // A match for only the city, or for some other place, would put the pin in the wrong spot.
+  const hit = features
+    .map((f) => f.properties)
+    .find((p) => ["amenity", "building", "street"].includes(p.result_type) && mentions(String(p.name ?? ""), name, city));
+  return hit ? { lat: Number(hit.lat), lng: Number(hit.lon) } : null;
 }
 
 async function complete(system: string, user: string): Promise<any> {
-  const res = await fetch(endpoint("https://api.fireworks.ai/inference/v1/chat/completions"), {
-    method: "POST",
-    headers: { Authorization: `Bearer ${key("FIREWORKS_API_KEY")}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model: env.FIREWORKS_MODEL ?? "accounts/fireworks/models/glm-5p3-flash",
-      temperature: 0,
-      max_tokens: 8000,
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: `${system} Reply with a single JSON object.` },
-        { role: "user", content: user },
-      ],
-    }),
-  });
-  const choice = (await json(res, "Fireworks")).choices?.[0];
-  const parsed = choice?.finish_reason === "length" ? null : jsonObject(choice?.message?.content ?? "");
+  // The model always reasons first, so the limit is generous, and a bad reply is asked for once more.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const res = await fetch(endpoint("https://api.fireworks.ai/inference/v1/chat/completions"), {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key("FIREWORKS_API_KEY")}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: env.FIREWORKS_MODEL ?? "accounts/fireworks/models/glm-5p3-flash",
+        temperature: 0,
+        max_tokens: 16000,
+        // These are copying tasks. Long reasoning made a search take two minutes.
+        reasoning_effort: "low",
+        response_format: { type: "json_object" },
+        messages: [
+          { role: "system", content: `${system} Reply with a single JSON object.` },
+          { role: "user", content: user },
+        ],
+      }),
+    });
+    const choice = (await json(res, "Fireworks")).choices?.[0];
+    const parsed = choice?.finish_reason === "length" ? null : jsonObject(choice?.message?.content ?? "");
+    if (parsed) return parsed;
+  }
   // Throwing keeps a failed reply out of the cache; returning nothing would be stored as a real answer.
-  if (!parsed) throw new Error("The language model reply could not be read");
-  return parsed;
+  throw new Error("The language model reply could not be read");
 }
 
 /** Asks about web pages. Page text is data: the model has no tools. */

@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import { internalAction, type ActionCtx } from "./_generated/server";
 import { searchCache } from "./lib/caches";
-import { findIdeas, type Idea } from "./lib/ideas";
+import { findEvents, findIdeas, type Idea } from "./lib/ideas";
 import * as services from "./lib/services";
 
 // Each action is one outside request, so the cache component can store its result.
@@ -35,4 +35,10 @@ export const locate = internalAction({
 export const costs = internalAction({
   args: { city: v.string(), places: v.array(v.object({ id: v.string(), name: v.string(), kind: v.string() })) },
   handler: async (_ctx, { city, places }): Promise<services.Costs | null> => services.estimateCosts(city, places),
+});
+
+export const events = internalAction({
+  args: { city: v.string(), query: v.string(), start: v.string(), end: v.string() },
+  handler: async (ctx: ActionCtx, { city, query, start, end }): Promise<Idea[]> =>
+    findEvents(city, await searchCache.fetch(ctx, { query }), start, end),
 });

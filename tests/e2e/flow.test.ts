@@ -50,6 +50,13 @@ let tripId: Id<"trips">;
 const trip = (guest: string) => db.query(api.trips.get, { guest, tripId });
 
 describe("city and guide", () => {
+  it("keeps places usable and frees the research slot when the web search fails", async () => {
+    const city = await loadCity(`flaky ${run}`);
+    expect(city.city).toMatchObject({ status: "ready", researched: false });
+    expect(city.city.error).toContain("could not be loaded");
+    expect(city.places.length).toBeGreaterThan(0);
+  });
+
   it("shows map places and keeps only web ideas whose quote is on the page", async () => {
     const city = await loadCity(`alpha ${run}`);
     cityKey = city.key;
@@ -93,7 +100,8 @@ describe("city and guide", () => {
     expect((await ask(cityKey, "A garbled question?")).status).toBe("error");
     const before = (await stats()).counts["api.fireworks.ai"];
     expect((await ask(cityKey, "A garbled question?")).status).toBe("error");
-    expect((await stats()).counts["api.fireworks.ai"]).toBe(before + 1);
+    // Asked twice each time: the first reply and one retry.
+    expect((await stats()).counts["api.fireworks.ai"]).toBe(before + 2);
   });
 
   it("hides an answer reported as wrong and searches once more", async () => {
@@ -129,6 +137,7 @@ describe("a trip", () => {
   it("adds events for the dates", async () => {
     const city = await until(() => db.query(api.cities.get, { key: cityKey }), (c) => c!.places.some((p) => p.kind === "event"), "events");
     expect(city!.places.find((p) => p.kind === "event")!.name).toBe("Winter Flower Fair");
+    expect(city!.places.find((p) => p.name === "City Palace")!.kind).toBe("sight");
   });
 
   it("toggles hearts", async () => {

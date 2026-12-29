@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TTL, answerTtl, checkAnswer, jsonObject, normalize, plainText, quoteOnPage } from "../../convex/lib/rules";
+import { TTL, answerTtl, checkAnswer, jsonObject, mentions, normalize, plainText, quoteOnPage, words } from "../../convex/lib/rules";
 
 const page = "The glass house was completed in 1889.\nEntry to the garden costs ₹30 for adults.";
 
@@ -39,6 +39,17 @@ describe("real-world text", () => {
   it("matches a sentence copied from a page written in markdown", () => {
     const page = plainText("## History\n\nThe [glass house](https://x.org) was **completed** in 1889.");
     expect(quoteOnPage(page, "The glass house was completed in 1889.")).toBe(true);
+  });
+  it("finds a name far down a long page", () => {
+    const page = `${"Some preamble about the city. ".repeat(40)}Visit Vidhana Soudha today.`;
+    expect(words(page).includes(words("Vidhana Soudha"))).toBe(true);
+    expect(normalize(page).length).toBe(200);
+  });
+  it("requires a quote or pin to be about the place", () => {
+    expect(mentions("The entry is free and worth visiting.", "Bangalore Fort", "Bengaluru")).toBe(false);
+    expect(mentions("Tippu's fort still stands.", "Bangalore Fort", "Bengaluru")).toBe(true);
+    expect(mentions("Lalbagh Botanical Gardens", "Lalbagh", "Bengaluru")).toBe(true);
+    expect(mentions("Bengaluru", "Tipu Sultan's Palace", "Bengaluru")).toBe(false);
   });
   it("finds the JSON in a wrapped model reply", () => {
     expect(jsonObject('<think>{no}</think>Here you go:\n```json\n{"a":1}\n```')).toEqual({ a: 1 });

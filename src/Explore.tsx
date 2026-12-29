@@ -85,11 +85,11 @@ export default function Explore({ city }: { city: string }) {
             <div className="row between">
               <h1 className="city">{data?.city.name ?? city}</h1>
               {loading && <span className="pill yellow spin">Searching…</span>}
-              {data?.city.status === "ready" && !data.city.researched && <span className="pill soft">Places only: web research is off</span>}
+              {data?.city.status === "ready" && !data.city.researched && !data.city.error && <span className="pill soft">Places only: web research is off</span>}
             </div>
             {data?.city.error && (
               <div className="glass error">
-                {data.city.error} <button className="plain report" onClick={() => mutate({ name: city })}>Try again</button>
+                {data.city.error} {data.city.status === "error" && <button className="plain report" onClick={() => mutate({ name: city })}>Try again</button>}
               </div>
             )}
             <div className="row chips">

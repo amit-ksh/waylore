@@ -33,7 +33,14 @@ export function matches(stop: Stop, interests: string[]): string[] {
 export function buildPlans(candidates: Candidate[], wishes: Wishes, days: number, costs?: Record<string, number>): Draft[] {
   const perDay = wishes.pace === "full" ? 5 : 3;
   const limit = costs ? wishes.lowestLimit : undefined;
-  const base = (c: Candidate) => c.hearts * 10 + (c.stop.url ? 3 : 0) + matches(c.stop, wishes.interests).length * 4 + (c.stop.lat === undefined ? -2 : 0);
+  // The middle of the city, so a place far outside does not land in an easy day.
+  const middle = (values: (number | undefined)[]) => values.filter((n): n is number => n !== undefined).sort((a, b) => a - b)[Math.floor(values.filter((n) => n !== undefined).length / 2)];
+  const centre = { lat: middle(candidates.map((c) => c.stop.lat)), lng: middle(candidates.map((c) => c.stop.lng)) };
+  const remote = (s: Stop) => {
+    const away = metres(centre, s);
+    return Number.isFinite(away) ? Math.max(0, away - 7000) / 1000 : 0;
+  };
+  const base = (c: Candidate) => c.hearts * 10 - remote(c.stop) + (c.stop.url ? 3 : 0) + matches(c.stop, wishes.interests).length * 4 + (c.stop.lat === undefined ? -2 : 0);
 
   if (!candidates.length) return [];
   // The third plan steers away from what the first two already offer, and keeps its stops near each other.
@@ -105,9 +112,13 @@ export function sideQuests<T extends Stop>(places: T[], main: Stop[], loved: (id
 /** Web ideas first, then map places taking turns by kind, so one kind never fills the screen. */
 export function mixed<T extends { kind: string; name: string; url?: string }>(places: T[]): T[] {
   const turn: Record<string, number> = {};
+  const lead = ["sight", "food", "activity", "event"];
   return [...places]
-    .sort((a, b) => Number(Boolean(b.url)) - Number(Boolean(a.url)) || a.name.localeCompare(b.name))
+    .sort(
+      (a, b) =>
+        Number(Boolean(b.url)) - Number(Boolean(a.url)) || (a.url ? lead.indexOf(a.kind) - lead.indexOf(b.kind) : 0) || a.name.localeCompare(b.name),
+    )
     .map((p) => ({ p, web: p.url ? 0 : 1, n: (turn[`${Boolean(p.url)}${p.kind}`] = (turn[`${Boolean(p.url)}${p.kind}`] ?? 0) + 1) }))
-    .sort((a, b) => a.web - b.web || a.n - b.n || a.p.kind.localeCompare(b.p.kind))
+    .sort((a, b) => a.web - b.web || (a.web ? a.n - b.n || a.p.kind.localeCompare(b.p.kind) : 0))
     .map((x) => x.p);
 }
