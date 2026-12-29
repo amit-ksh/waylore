@@ -1,6 +1,6 @@
 // Drives the real local Convex backend; only the outside services are stubbed.
 // Needs `npx convex dev` running with SERVICES_STUB_URL set. See README.
-import { execSync } from "node:child_process";
+import { execFileSync, execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { ConvexHttpClient } from "convex/browser";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -224,5 +224,31 @@ describe("a trip", () => {
     const old = (await trip(alice))!.trip.inviteCode;
     await db.mutation(api.trips.resetInvite, { guest: alice, tripId });
     await expect(db.mutation(api.trips.join, { guest: eve, inviteCode: old })).rejects.toThrow(/no longer works/);
+  });
+});
+
+// The browser cannot sign in to WorkOS in a test, so the Convex CLI supplies the identity.
+describe("signed-in users", () => {
+  const who = (subject: string) => JSON.stringify({ subject, issuer: "https://api.workos.com/", name: subject });
+  const call = <T>(subject: string, fn: string, args: object): T => {
+    const out = execFileSync(process.execPath, ["node_modules/convex/bin/main.js", "run", fn, JSON.stringify(args), "--identity", who(subject)], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+    return (out ? JSON.parse(out) : null) as T;
+  };
+
+  it("plans and shares a trip without any guest token", () => {
+    call("user_a", "users:save", { name: "Signed A" });
+    call("user_b", "users:save", { name: "Signed B" });
+    expect(call("user_a", "users:me", {})).toEqual({ name: "Signed A" });
+
+    const id = call<string>("user_a", "trips:create", { cityKey, startDate: "2027-01-02", endDate: "2027-01-03" });
+    const made = call<{ trip: { inviteCode: string } }>("user_a", "trips:get", { tripId: id });
+    expect(call("user_b", "trips:get", { tripId: id })).toBeNull();
+    call("user_b", "trips:join", { inviteCode: made.trip.inviteCode });
+    const joined = call<{ members: { name: string }[] }>("user_b", "trips:get", { tripId: id });
+    expect(joined.members.map((m) => m.name)).toEqual(["Signed A", "Signed B"]);
+  });
+
+  it("goes by the signed-in identity even if a guest token is also sent", () => {
+    expect(call("user_a", "users:me", { guest: alice })).toEqual({ name: "Signed A" });
   });
 });

@@ -2,7 +2,7 @@
 // Needs the stubbed backend (see README), `node tests/e2e/stub.mjs` and `npx vite --port 5173`.
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { chromium } from "playwright-core";
+import { chromium, devices } from "playwright-core";
 
 const axe = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 const audited = new Set();
@@ -15,8 +15,8 @@ const browser = await chromium.launch({
   args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"],
 });
 
-async function person(name, viewport) {
-  const context = await browser.newContext({ viewport, permissions: ["microphone", "geolocation"], geolocation: { latitude: 0, longitude: 0 } });
+async function person(name, screen) {
+  const context = await browser.newContext({ ...screen, permissions: ["microphone", "geolocation"], geolocation: { latitude: 0, longitude: 0 } });
   const page = await context.newPage();
   page.setDefaultTimeout(15_000);
   page.on("pageerror", (e) => problems.push(`${name} page error: ${e.message}`));
@@ -51,8 +51,9 @@ async function audit(page, label) {
 }
 const step = (s) => console.log(`- ${s}`);
 
-const asha = await person("Asha", { width: 1280, height: 850 });
-const ben = await person("Ben", { width: 390, height: 844 });
+const asha = await person("Asha", { viewport: { width: 1280, height: 850 } });
+// An Android phone with touch, not just a narrow window.
+const ben = await person("Ben", devices["Pixel 7"]);
 const a = asha.page;
 const b = ben.page;
 
@@ -153,7 +154,7 @@ try {
   await shot(b, "16-trips-phone");
 
   step("tablet, errors and empty states");
-  const tab = await person("Tab", { width: 820, height: 1100 });
+  const tab = await person("Tab", { viewport: { width: 820, height: 1100 }, hasTouch: true });
   await tab.page.goto(`${BASE}/explore?city=${process.env.CITY ?? "Bengaluru"}`);
   await tab.page.getByRole("heading", { name: "City Palace" }).waitFor();
   await shot(tab.page, "17-explore-tablet");
@@ -167,6 +168,17 @@ try {
   await b.goto(`${BASE}/explore?city=${process.env.CITY ?? "Bengaluru"}`);
   await b.getByRole("heading", { name: "City Palace" }).waitFor();
   await shot(b, "19-explore-phone");
+
+  step("smallest phones");
+  await b.setViewportSize({ width: 320, height: 640 });
+  await shot(b, "20-explore-320");
+  for (const view of ["crew", "wishes", "plans", "quests", "card"]) {
+    await b.goto(`${tripUrl}?tab=${view}`);
+    await b.getByRole("navigation", { name: "Trip" }).waitFor();
+    await shot(b, `21-${view}-320`);
+  }
+  await b.goto(BASE);
+  await shot(b, "22-landing-320");
 } catch (e) {
   problems.push(`stopped: ${e.message.split("\n").slice(0, 4).join(" | ")}`);
   await a.screenshot({ path: `${OUT}/failed-a.png` });
