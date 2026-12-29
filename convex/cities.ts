@@ -38,6 +38,8 @@ export const request = mutation({
       researched: city?.researched ?? false,
       photo: city?.photo,
       currency: city?.currency,
+      lat: city?.lat,
+      lng: city?.lng,
       fetchedAt: Date.now(),
     };
     if (city) await ctx.db.replace("cities", city._id, doc);
@@ -117,30 +119,33 @@ export const recent = query({
       .filter((c) => c.status === "ready")
       .sort((a, b) => Number(Boolean(b.photo)) - Number(Boolean(a.photo)))
       .slice(0, 6)
-      .map((c) => ({ key: c.key, name: c.name, country: c.country, photo: c.photo, researched: c.researched }));
+      .map((c) => ({ key: c.key, name: c.name, country: c.country, photo: c.photo, researched: c.researched, lat: c.lat, lng: c.lng }));
+  },
+});
+
+/** The city's place in the world, saved first so the map can fly there while the rest loads. */
+export const locate = internalMutation({
+  args: { key: v.string(), name: v.string(), country: v.string(), currency: v.optional(v.string()), lat: v.number(), lng: v.number() },
+  handler: async (ctx, { key, ...found }) => {
+    const city = await ctx.db.query("cities").withIndex("by_key", (q) => q.eq("key", key)).unique();
+    if (city) await ctx.db.patch("cities", city._id, found);
   },
 });
 
 export const finish = internalMutation({
   args: {
     key: v.string(),
-    name: v.optional(v.string()),
-    country: v.optional(v.string()),
-    currency: v.optional(v.string()),
     error: v.optional(v.string()),
     // Set when the places loaded but the web research did not.
     webError: v.optional(v.string()),
     releaseSlot: v.optional(v.boolean()),
   },
-  handler: async (ctx, { key, name, country, currency, error, webError, releaseSlot }) => {
+  handler: async (ctx, { key, error, webError, releaseSlot }) => {
     const city = await ctx.db.query("cities").withIndex("by_key", (q) => q.eq("key", key)).unique();
     if (!city) return;
     await ctx.db.patch("cities", city._id, {
       status: error ? "error" : "ready",
       error: error ?? webError,
-      name: name ?? city.name,
-      country: country ?? city.country,
-      currency: currency ?? city.currency,
       researched: releaseSlot ? false : city.researched,
       // A failed research is tried again on a visit a few minutes later.
       fetchedAt: webError ? Date.now() - TTL.web + STALE_JOB : Date.now(),

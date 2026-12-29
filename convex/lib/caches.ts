@@ -3,7 +3,7 @@ import type { FunctionReference } from "convex/server";
 import { components, internal } from "../_generated/api";
 import type { Idea } from "./ideas";
 import { TTL } from "./rules";
-import type { City, Costs, Page, Place, Wiki } from "./services";
+import type { City, Costs, Page, Place, Route, Travel, Wiki } from "./services";
 
 // Written out by hand: the ideas action uses searchCache, so TypeScript cannot infer these.
 type Cached<Args extends Record<string, unknown>, Result> = ActionCache<FunctionReference<"action", "internal", Args, Result>>;
@@ -18,3 +18,5 @@ export const locateCache: Cached<{ name: string; city: string; lat: number; lng:
 export const costsCache: Cached<{ city: string; currency?: string; places: { id: string; name: string; kind: string }[] }, Costs | null> = new ActionCache(store, { action: internal.external.costs, name: "costs-v4", ttl: TTL.answer });
 export const eventsCache: Cached<{ city: string; query: string; start: string; end: string }, Idea[]> = new ActionCache(store, { action: internal.external.events, name: "events-v4", ttl: TTL.web });
 export const photosCache: Cached<{ city: string; lat: number; lng: number; names: string[]; important: string[] }, Wiki[]> = new ActionCache(store, { action: internal.external.photos, name: "photos-v1", ttl: TTL.geo });
+/** Only routes between places. A route from where someone is standing is never stored. */
+export const routeCache: Cached<{ points: { lat: number; lng: number }[]; mode: Travel }, Route | null> = new ActionCache(store, { action: internal.external.route, name: "route-v1", ttl: TTL.geo });

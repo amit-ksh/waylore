@@ -25,6 +25,7 @@ import type * as lib_services from "../lib/services.js";
 import type * as lib_viewer from "../lib/viewer.js";
 import type * as pipeline from "../pipeline.js";
 import type * as planning from "../planning.js";
+import type * as routes from "../routes.js";
 import type * as testing from "../testing.js";
 import type * as trips from "../trips.js";
 import type * as users from "../users.js";
@@ -54,6 +55,7 @@ declare const fullApi: ApiFromModules<{
   "lib/viewer": typeof lib_viewer;
   pipeline: typeof pipeline;
   planning: typeof planning;
+  routes: typeof routes;
   testing: typeof testing;
   trips: typeof trips;
   users: typeof users;

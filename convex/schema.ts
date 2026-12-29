@@ -31,6 +31,8 @@ export default defineSchema({
     error: v.optional(v.string()),
     photo: v.optional(photo),
     currency: v.optional(v.string()),
+    lat: v.optional(v.number()),
+    lng: v.optional(v.number()),
   })
     .index("by_key", ["key"])
     .index("by_researched", ["researched"]),
@@ -60,6 +62,8 @@ export default defineSchema({
     building: v.boolean(),
     buildStartedAt: v.optional(v.number()),
     planError: v.optional(v.string()),
+    // Started by taking a side quest from the map, with no plan or dates chosen.
+    roam: v.optional(v.boolean()),
   }).index("by_inviteCode", ["inviteCode"]),
 
   members: defineTable({
@@ -115,5 +119,6 @@ export default defineSchema({
     photoId: v.optional(v.id("_storage")),
   })
     .index("by_trip", ["tripId"])
-    .index("by_quest_user", ["questId", "userId"]),
+    .index("by_quest_user", ["questId", "userId"])
+    .index("by_user", ["userId"]),
 });

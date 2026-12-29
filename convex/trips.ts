@@ -21,12 +21,27 @@ export const mine = query({
   handler: async (ctx, args) => {
     const user = await viewer(ctx, args.guest);
     if (!user) return [];
-    const members = await ctx.db.query("members").withIndex("by_user", (q) => q.eq("userId", user._id)).order("desc").take(30);
+    const members = await ctx.db.query("members").withIndex("by_user", (q) => q.eq("userId", user._id)).order("desc").take(20);
     const trips = await Promise.all(members.map((m) => ctx.db.get("trips", m.tripId)));
     return await Promise.all(
       trips.flatMap((t) => (t ? [t] : [])).map(async (t) => {
         const city = await ctx.db.query("cities").withIndex("by_key", (q) => q.eq("key", t.cityKey)).unique();
-        return { _id: t._id, name: t.name, cityKey: t.cityKey, startDate: t.startDate, endDate: t.endDate, status: t.status, photo: city?.photo };
+        const quests = await ctx.db.query("quests").withIndex("by_trip", (q) => q.eq("tripId", t._id)).take(80);
+        const done = await ctx.db.query("checkins").withIndex("by_trip", (q) => q.eq("tripId", t._id)).take(500);
+        return {
+          _id: t._id,
+          name: t.name,
+          cityKey: t.cityKey,
+          startDate: t.startDate,
+          endDate: t.endDate,
+          status: t.status,
+          roam: t.roam ?? false,
+          photo: city?.photo,
+          lat: city?.lat,
+          lng: city?.lng,
+          quests: quests.length,
+          done: done.filter((c) => c.userId === user._id).length,
+        };
       }),
     );
   },
@@ -115,7 +130,7 @@ export const get = query({
     const city = await ctx.db.query("cities").withIndex("by_key", (q) => q.eq("key", trip.cityKey)).unique();
     return {
       trip,
-      city: { name: city?.name ?? trip.cityKey, photo: city?.photo, currency: city?.currency, researched: city?.researched ?? false },
+      city: { name: city?.name ?? trip.cityKey, photo: city?.photo, currency: city?.currency, researched: city?.researched ?? false, lat: city?.lat, lng: city?.lng },
       me: { role: me.role, points: me.points },
       // Budgets are never returned. Others see that someone answered; food needs appear only as one combined list.
       members: members.map((m) => ({
@@ -190,6 +205,40 @@ export const addQuest = mutation({
   },
 });
 
+/**
+ * Takes a side quest straight from the map. It joins the newest trip this person has in the city,
+ * or starts a free-roaming one, so nobody has to plan before they can play.
+ */
+export const accept = mutation({
+  args: { guest, cityKey: v.string(), externalId: v.string() },
+  handler: async (ctx, args) => {
+    const user = await requireViewer(ctx, args.guest);
+    const city = await ctx.db.query("cities").withIndex("by_key", (q) => q.eq("key", args.cityKey)).unique();
+    const place = await ctx.db
+      .query("places")
+      .withIndex("by_city", (q) => q.eq("cityKey", args.cityKey).eq("externalId", args.externalId))
+      .first();
+    if (!city || !place) throw new Error("That place is no longer listed");
+    let tripId: Id<"trips"> | undefined;
+    for (const m of await ctx.db.query("members").withIndex("by_user", (q) => q.eq("userId", user._id)).order("desc").take(30)) {
+      if ((await ctx.db.get("trips", m.tripId))?.cityKey !== args.cityKey) continue;
+      tripId = m.tripId;
+      break;
+    }
+    if (!tripId) {
+      const today = new Date().toISOString().slice(0, 10);
+      tripId = await ctx.db.insert("trips", { name: `${city.name} adventure`, cityKey: city.key, startDate: today, endDate: today, inviteCode: code(), status: "active", building: false, roam: true });
+      await ctx.db.insert("members", { tripId, userId: user._id, role: "organiser", points: 0 });
+    }
+    const quests = await ctx.db.query("quests").withIndex("by_trip", (q) => q.eq("tripId", tripId)).take(80);
+    const have = quests.find((q) => q.stop.externalId === args.externalId);
+    if (have) return { tripId, questId: have._id };
+    if (quests.length >= 60) throw new Error("This trip has enough stops");
+    const questId = await ctx.db.insert("quests", { tripId, type: "side", day: 1, order: await nextOrder(ctx, tripId), stop: toStop(place) });
+    return { tripId, questId };
+  },
+});
+
 export const removeQuest = mutation({
   args: { guest, tripId: v.id("trips"), questId: v.id("quests") },
   handler: async (ctx, args) => {
@@ -211,8 +260,10 @@ export const setDates = mutation({
     checkDates(args.startDate, args.endDate);
     const trip = (await ctx.db.get("trips", args.tripId))!;
     if (trip.status === "voting" || trip.building) throw new Error("Start planning again before changing the dates");
-    await ctx.db.patch("trips", args.tripId, { startDate: args.startDate, endDate: args.endDate });
     const city = await ctx.db.query("cities").withIndex("by_key", (q) => q.eq("key", trip.cityKey)).unique();
+    // Giving a free-roaming adventure its dates turns it into a trip that can be planned.
+    const planned = trip.roam ? { roam: undefined, status: "planning" as const, name: `${city?.name ?? trip.cityKey} trip` } : {};
+    await ctx.db.patch("trips", args.tripId, { startDate: args.startDate, endDate: args.endDate, ...planned });
     if (city) await findEvents(ctx, city, args.startDate, args.endDate);
   },
 });

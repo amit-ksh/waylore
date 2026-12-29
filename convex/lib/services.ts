@@ -35,6 +35,34 @@ export async function geocodeCity(name: string): Promise<City | null> {
   return { name: String(p.city ?? p.name ?? name), country: String(p.country ?? ""), currency: currencyOf(p.country_code), lat: Number(p.lat), lng: Number(p.lon) };
 }
 
+export const travel = ["walk", "bicycle", "drive"] as const;
+export type Travel = (typeof travel)[number];
+/** line is [lng, lat] pairs in one flat list, thinned so a long drive stays small. */
+export type Route = { line: number[]; metres: number; seconds: number; steps: { text: string; metres: number }[] };
+
+/** The way along real streets, or null when there is none. */
+export async function routeAlong(points: { lat: number; lng: number }[], mode: Travel): Promise<Route | null> {
+  const url = new URL(endpoint("https://api.geoapify.com/v1/routing"));
+  url.search = new URLSearchParams({ waypoints: points.map((p) => `${p.lat},${p.lng}`).join("|"), mode, apiKey: key("GEOAPIFY_API_KEY") }).toString();
+  const res = await fetch(url);
+  // 400 means no street connects the points, which is an answer and not a fault.
+  if (res.status === 400) return null;
+  const found = (await json(res, "Geoapify")).features?.[0];
+  if (!found?.geometry?.coordinates?.length) return null;
+  const all: [number, number][] = found.geometry.coordinates.flat();
+  const every = Math.ceil(all.length / 1500);
+  const round = (n: number) => Math.round(n * 1e5) / 1e5;
+  return {
+    line: all.filter((_, i) => i % every === 0 || i === all.length - 1).flatMap(([x, y]) => [round(x), round(y)]),
+    metres: Math.round(Number(found.properties.distance)),
+    seconds: Math.round(Number(found.properties.time)),
+    steps: (found.properties.legs ?? [])
+      .flatMap((l: any) => l.steps ?? [])
+      .slice(0, 60)
+      .map((x: any) => ({ text: String(x.instruction?.text ?? "").slice(0, 160), metres: Math.round(Number(x.distance ?? 0)) })),
+  };
+}
+
 export async function placesNear(lat: number, lng: number): Promise<Place[]> {
   const groups: Array<[Place["kind"], string]> = [
     // Plain "tourism.sights" is mostly statues and memorials, so the kinds worth a visit are named.

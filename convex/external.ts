@@ -4,6 +4,8 @@ import { searchCache } from "./lib/caches";
 import { findEvents, findIdeas, type Idea } from "./lib/ideas";
 import * as services from "./lib/services";
 
+export const mode = v.union(v.literal("walk"), v.literal("bicycle"), v.literal("drive"));
+
 // Each action is one outside request, so the cache component can store its result.
 
 export const geocode = internalAction({
@@ -30,6 +32,11 @@ export const ideas = internalAction({
 export const locate = internalAction({
   args: { name: v.string(), city: v.string(), lat: v.number(), lng: v.number() },
   handler: async (_ctx, args): Promise<{ lat: number; lng: number } | null> => services.locatePlace(args.name, args.city, args.lat, args.lng),
+});
+
+export const route = internalAction({
+  args: { points: v.array(v.object({ lat: v.number(), lng: v.number() })), mode },
+  handler: async (_ctx, { points, mode }): Promise<services.Route | null> => services.routeAlong(points, mode),
 });
 
 export const costs = internalAction({

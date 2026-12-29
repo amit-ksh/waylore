@@ -10,5 +10,6 @@ export const limits = new RateLimiter(components.rateLimiter, {
   newCity: { kind: "fixed window", rate: 20, period: DAY },
   newQuestion: { kind: "fixed window", rate: 60, period: DAY },
   newPlans: { kind: "fixed window", rate: 60, period: DAY },
+  route: { kind: "fixed window", rate: 600, period: DAY },
   voice: { kind: "fixed window", rate: 100, period: DAY },
 });

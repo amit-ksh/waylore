@@ -29,6 +29,7 @@ export const loadCity = internalAction({
         await ctx.runMutation(internal.cities.finish, { key, error: "No city found with that name" });
         return;
       }
+      await ctx.runMutation(internal.cities.locate, { key, name: geo.name, country: geo.country, currency: geo.currency, lat: geo.lat, lng: geo.lng });
       // Map places first, so the screen fills before the slower web research.
       const places = await placesCache.fetch(ctx, { lat: geo.lat, lng: geo.lng });
       await ctx.runMutation(internal.cities.savePlaces, { cityKey: key, places });
@@ -51,7 +52,7 @@ export const loadCity = internalAction({
           releaseSlot = slot === "new";
         }
       }
-      await ctx.runMutation(internal.cities.finish, { key, name: geo.name, country: geo.country, currency: geo.currency, webError, releaseSlot });
+      await ctx.runMutation(internal.cities.finish, { key, webError, releaseSlot });
       if (slot && !webError) await ctx.scheduler.runAfter(0, internal.pipeline.addPhotos, { ...photos, ideas: true });
     } catch (e) {
       await report("loadCity", e);
