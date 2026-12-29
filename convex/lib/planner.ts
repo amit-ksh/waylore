@@ -35,13 +35,19 @@ export function buildPlans(candidates: Candidate[], wishes: Wishes, days: number
   const limit = costs ? wishes.lowestLimit : undefined;
   const base = (c: Candidate) => c.hearts * 10 + (c.stop.url ? 3 : 0) + matches(c.stop, wishes.interests).length * 4 + (c.stop.lat === undefined ? -2 : 0);
 
-  const anchor = [...candidates].sort((a, b) => base(b) - base(a))[0];
-  if (!anchor) return [];
+  if (!candidates.length) return [];
+  // The third plan steers away from what the first two already offer, and keeps its stops near each other.
+  const offered = new Set<string>();
+  let anchor: Stop | undefined;
+  const fresh = (c: Candidate) => {
+    anchor ??= candidates.filter((x) => !offered.has(x.stop.externalId)).sort((x, y) => base(y) - base(x))[0]?.stop ?? c.stop;
+    return base(c) - (offered.has(c.stop.externalId) ? 100 : 0) - Math.min(metres(anchor, c.stop), 20_000) / 300;
+  };
 
   const styles: [string, (c: Candidate) => number][] = [
     ["Crew favourites", base],
     ["Food trail", (c) => base(c) + (c.stop.kind === "food" ? 20 : 0)],
-    ["Close together", (c) => base(c) - Math.min(metres(anchor.stop, c.stop), 20_000) / 300],
+    ["Something different", fresh],
   ];
 
   const plans: Draft[] = [];
@@ -71,6 +77,7 @@ export function buildPlans(candidates: Candidate[], wishes: Wishes, days: number
     const signature = stops.map((s) => s.stop.externalId).sort().join("|");
     if (!stops.length || seen.has(signature)) continue;
     seen.add(signature);
+    for (const { stop } of stops) offered.add(stop.externalId);
 
     const liked = [...new Set(stops.flatMap((s) => matches(s.stop, wishes.interests)))];
     const hearted = stops.filter((s) => candidates.some((c) => c.hearts > 0 && c.stop.externalId === s.stop.externalId)).length;
@@ -83,4 +90,24 @@ export function buildPlans(candidates: Candidate[], wishes: Wishes, days: number
     plans.push({ title, stops, reasons, estCost: allCosted ? Math.round(dearest) : undefined });
   }
   return plans;
+}
+
+/** Popular places near the main stops, mixed so that no more than two are of one kind. */
+export function sideQuests<T extends Stop>(places: T[], main: Stop[], loved: (id: string) => number, within: number): T[] {
+  const perKind: Record<string, number> = {};
+  return places
+    .filter((p) => !main.some((m) => m.externalId === p.externalId) && main.some((m) => metres(m, p) <= within))
+    .sort((a, b) => loved(b.externalId) - loved(a.externalId) || Number(Boolean(b.url)) - Number(Boolean(a.url)) || a.name.localeCompare(b.name))
+    .filter((p) => (perKind[p.kind] = (perKind[p.kind] ?? 0) + 1) <= 2)
+    .slice(0, 6);
+}
+
+/** Web ideas first, then map places taking turns by kind, so one kind never fills the screen. */
+export function mixed<T extends { kind: string; name: string; url?: string }>(places: T[]): T[] {
+  const turn: Record<string, number> = {};
+  return [...places]
+    .sort((a, b) => Number(Boolean(b.url)) - Number(Boolean(a.url)) || a.name.localeCompare(b.name))
+    .map((p) => ({ p, web: p.url ? 0 : 1, n: (turn[`${Boolean(p.url)}${p.kind}`] = (turn[`${Boolean(p.url)}${p.kind}`] ?? 0) + 1) }))
+    .sort((a, b) => a.web - b.web || a.n - b.n || a.p.kind.localeCompare(b.p.kind))
+    .map((x) => x.p);
 }

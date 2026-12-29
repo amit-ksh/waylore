@@ -3,7 +3,7 @@ import { internal } from "./_generated/api";
 import { internalAction, internalMutation, internalQuery, mutation } from "./_generated/server";
 import { costsCache } from "./lib/caches";
 import { SIDE_QUEST_METRES, metres } from "./lib/geo";
-import { buildPlans, tripDays, type Candidate } from "./lib/planner";
+import { buildPlans, sideQuests, tripDays, type Candidate } from "./lib/planner";
 import { limits, searchPool } from "./lib/queue";
 import { report } from "./lib/report";
 import { STALE_JOB } from "./lib/rules";
@@ -178,10 +178,7 @@ export const choose = mutation({
     const places = await ctx.db.query("places").withIndex("by_city", (q) => q.eq("cityKey", trip.cityKey)).take(150);
     const hearts = await ctx.db.query("hearts").withIndex("by_trip_place", (q) => q.eq("tripId", args.tripId)).take(500);
     const loved = (id: string) => hearts.filter((h) => h.externalId === id).length;
-    const nearby = places
-      .filter((p) => !have.has(p.externalId) && plan.stops.some((s) => metres(s.stop, p) <= SIDE_QUEST_METRES))
-      .sort((a, b) => loved(b.externalId) - loved(a.externalId) || Number(Boolean(b.url)) - Number(Boolean(a.url)))
-      .slice(0, 6);
+    const nearby = sideQuests(places, plan.stops.map((s) => s.stop), loved, SIDE_QUEST_METRES).filter((p) => !have.has(p.externalId));
     for (const { _id, _creationTime, cityKey, searchedAt, ...s } of nearby) {
       const day = plan.stops.reduce((best, x) => (metres(x.stop, s) < metres(best.stop, s) ? x : best)).day;
       await ctx.db.insert("quests", { tripId: args.tripId, type: "side", day, order: order++, stop: s });

@@ -6,6 +6,7 @@ const kinds = ["sight", "food", "activity", "event"] as const;
 export type Idea = { name: string; kind: (typeof kinds)[number]; quote: string; url: string; externalId: string };
 
 export async function findIdeas(city: string, pages: Page[]): Promise<Idea[]> {
+  if (!pages.length) throw new Error("The web search returned no pages");
   const out = await askModel(
     `List up to 12 popular things to do in ${city}. Return {"ideas":[{"name","kind","quote","url"}]}. ` +
       `kind is one of ${kinds.join(", ")}. quote is a sentence from the page that mentions it.`,

@@ -11,7 +11,7 @@
 - **Partner stack:** convex, workos, firecrawl, assemblyai, sentry
 - **Convex features:** schema, indexes, queries, mutations, actions, internal functions, scheduled functions, file storage, realtime queries, components
 - **Auth:** WorkOS (off until a client ID is set; a device-bound guest identity is on by default)
-- **AI models:** accounts/fireworks/models/glm-5p3-flash (Fireworks, changeable with `FIREWORKS_MODEL`); AssemblyAI universal-3-5-pro / universal-2 (speech)
+- **AI models:** accounts/fireworks/models/glm-5p3-flash (Fireworks, changeable with `FIREWORKS_MODEL`); AssemblyAI assemblyai-stt-3-7 / universal-2 (speech)
 - **Started:** 2026-12-29T11:45:07Z
 - **Last updated:** 2026-12-29T12:01:38Z
 

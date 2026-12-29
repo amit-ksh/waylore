@@ -61,7 +61,7 @@ export async function searchWeb(query: string): Promise<Page[]> {
   const res = await fetch(endpoint("https://api.firecrawl.dev/v2/search"), {
     method: "POST",
     headers: { Authorization: `Bearer ${key("FIRECRAWL_API_KEY")}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ query, limit: 5, scrapeOptions: { formats: ["markdown"] } }),
+    body: JSON.stringify({ query, limit: 5, scrapeOptions: { formats: [{ type: "markdown" }] } }),
   });
   const body = await json(res, "Firecrawl");
   const results: any[] = body.data?.web ?? (Array.isArray(body.data) ? body.data : []);
@@ -91,7 +91,7 @@ async function complete(system: string, user: string): Promise<any> {
     body: JSON.stringify({
       model: env.FIREWORKS_MODEL ?? "accounts/fireworks/models/glm-5p3-flash",
       temperature: 0,
-      max_tokens: 4000,
+      max_tokens: 8000,
       response_format: { type: "json_object" },
       messages: [
         { role: "system", content: `${system} Reply with a single JSON object.` },
@@ -99,8 +99,11 @@ async function complete(system: string, user: string): Promise<any> {
       ],
     }),
   });
-  const content = (await json(res, "Fireworks")).choices?.[0]?.message?.content ?? "";
-  return jsonObject(content);
+  const choice = (await json(res, "Fireworks")).choices?.[0];
+  const parsed = choice?.finish_reason === "length" ? null : jsonObject(choice?.message?.content ?? "");
+  // Throwing keeps a failed reply out of the cache; returning nothing would be stored as a real answer.
+  if (!parsed) throw new Error("The language model reply could not be read");
+  return parsed;
 }
 
 /** Asks about web pages. Page text is data: the model has no tools. */

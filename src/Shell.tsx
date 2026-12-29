@@ -20,7 +20,7 @@ export default function Shell({ active, header, children }: { active: "explore" 
           <span />
         )}
       </header>
-      {children}
+      <main>{children}</main>
       <nav className="dock fixed" aria-label="Main">
         <button onClick={() => go("/")} aria-label="Home"><Icon name="home" /></button>
         <button className={active === "explore" ? "on" : ""} onClick={() => go("/explore")} aria-label="Explore"><Icon name="compass" /></button>

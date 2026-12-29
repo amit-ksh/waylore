@@ -51,7 +51,7 @@ export default function Plans({ data, tripId }: TabProps) {
       <div className="three">
         {data.plans.map((plan) => (
           <motion.article layout key={plan._id} className={`glass ${plan.yours ? "chosen" : ""}`} whileHover={{ y: -4 }}>
-            <h3>{plan.title}</h3>
+            <h2>{plan.title}</h2>
             <p className="row">
               <span className="pill soft">{plan.stops.length} stops</span>
               {plan.estCost !== undefined && <span className="pill soft">about {plan.estCost} {plan.currency} a day, AI estimate</span>}

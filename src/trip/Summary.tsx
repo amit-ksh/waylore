@@ -17,7 +17,7 @@ export default function Summary({ data, tripId }: TabProps) {
       <div className="photo tall">
         <Scene />
         <div className="photo-text">
-          <h3>{data.trip.name}</h3>
+          <h2>{data.trip.name}</h2>
           <p>{shortDate(data.trip.startDate)} to {shortDate(data.trip.endDate)}</p>
           <dl className="stats">
             <div><dt>Main stops</dt><dd>{main}</dd></div>

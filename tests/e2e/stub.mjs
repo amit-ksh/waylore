@@ -30,6 +30,8 @@ export function startStub(port = PORT) {
       if (url.pathname.endsWith("/places")) {
         const [group] = url.searchParams.get("categories").split(/[.,]/);
         const names = { tourism: ["City Palace", "Old Temple", "Art Museum"], catering: ["Dosa Corner", "Coffee House"], entertainment: ["Boat Club", "Green Garden"] }[group];
+        // A realistic crowd of places, so paging and plan variety are exercised.
+        for (let i = 1; i <= 17; i++) names.push(`${group === "tourism" ? "Heritage Site" : group === "catering" ? "Family Restaurant" : "Public Park"} number ${i} with a fairly long name`);
         return send({ features: names.map((name, i) => ({ properties: { name, lat: CITY.lat + i * 0.002, lon: CITY.lon + group.length * 0.001, place_id: `geo-${name}` } })) });
       }
       const text = url.searchParams.get("text");
@@ -61,6 +63,7 @@ export function startStub(port = PORT) {
         });
       }
       if (user.startsWith("Question about")) {
+        if (/garbled/i.test(user.split("<page")[0])) return send({ choices: [{ finish_reason: "length", message: { content: '{"answer":"It' } }] });
         if (/unicorn/i.test(user.split("<page")[0])) return reply({ answer: "" });
         if (/how tall/i.test(user.split("<page")[0])) return reply({ answer: "It is 45 metres tall.", quote: PALACE, url: page });
         return reply({ answer: "It was completed in 1887.", quote: PALACE, url: page });

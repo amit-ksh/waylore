@@ -89,6 +89,13 @@ describe("city and guide", () => {
     expect((await ask(cityKey, "Where is the unicorn?")).status).toBe("unknown");
   });
 
+  it("reports a broken model reply as an error and tries again next time", async () => {
+    expect((await ask(cityKey, "A garbled question?")).status).toBe("error");
+    const before = (await stats()).counts["api.fireworks.ai"];
+    expect((await ask(cityKey, "A garbled question?")).status).toBe("error");
+    expect((await stats()).counts["api.fireworks.ai"]).toBe(before + 1);
+  });
+
   it("hides an answer reported as wrong and searches once more", async () => {
     const answer = await ask(cityKey, "Who opened the palace in which year?");
     await db.mutation(api.guide.report, { id: answer.id });

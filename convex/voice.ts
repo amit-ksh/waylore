@@ -41,7 +41,7 @@ async function transcribe(ctx: ActionCtx, secret: string | undefined, storageId:
     const job = await call("transcript", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ audio_url: upload_url, language_detection: true, speech_models: ["universal-3-5-pro", "universal-2"] }),
+      body: JSON.stringify({ audio_url: upload_url, language_detection: true, speech_models: ["assemblyai-stt-3-7", "universal-2"] }),
     });
     transcriptId = job.id;
     for (let i = 0; i < 40; i++) {

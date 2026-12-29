@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { byNearest, metres } from "../../convex/lib/geo";
-import { buildPlans, tripDays, type Candidate } from "../../convex/lib/planner";
+import { buildPlans, mixed, sideQuests, tripDays, type Candidate } from "../../convex/lib/planner";
 
 const place = (id: string, kind: Candidate["stop"]["kind"], lng: number, hearts = 0, name = id): Candidate => ({
   stop: { externalId: id, name, kind, lat: 12.97, lng },
@@ -55,5 +55,36 @@ describe("planner", () => {
   });
   it("returns nothing for no places", () => {
     expect(buildPlans([], wishes, 2)).toEqual([]);
+  });
+});
+
+describe("a city with many places", () => {
+  const many = Array.from({ length: 60 }, (_, i) =>
+    place(`p${i}`, (["sight", "food", "activity"] as const)[i % 3], 77.5 + (i % 20) * 0.01, i % 11 === 0 ? 1 : 0, `Place ${i}`),
+  );
+  it("offers three different plans", () => {
+    const plans = buildPlans(many, wishes, 2);
+    expect(plans.map((p) => p.title)).toEqual(["Crew favourites", "Food trail", "Something different"]);
+    expect(new Set(plans.map((p) => ids(p).sort().join())).size).toBe(3);
+  });
+  it("makes the third plan genuinely different", () => {
+    const [first, second, third] = buildPlans(many, wishes, 2).map(ids);
+    expect(third.filter((id) => first.includes(id) || second.includes(id))).toEqual([]);
+  });
+  it("mixes kinds among side quests", () => {
+    const main = [many[0].stop];
+    const side = sideQuests(many.map((c) => c.stop), main, () => 0, 100_000);
+    expect(side).toHaveLength(6);
+    for (const kind of ["sight", "food", "activity"]) expect(side.filter((s) => s.kind === kind)).toHaveLength(2);
+    expect(side.map((s) => s.externalId)).not.toContain(main[0].externalId);
+  });
+  it("lists web ideas first and then takes turns by kind", () => {
+    const list = mixed([...many.map((c) => c.stop), { ...many[5].stop, externalId: "w", name: "Zoo", url: "https://x.org" }]);
+    expect(list[0].externalId).toBe("w");
+    expect(new Set(list.slice(1, 4).map((p) => p.kind)).size).toBe(3);
+  });
+  it("keeps a single food stop a day outside the food trail", () => {
+    for (const plan of buildPlans(many, wishes, 2).filter((p) => p.title !== "Food trail"))
+      for (const day of [1, 2]) expect(plan.stops.filter((s) => s.day === day && s.stop.kind === "food").length).toBeLessThanOrEqual(1);
   });
 });

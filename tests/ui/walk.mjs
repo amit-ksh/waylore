@@ -1,6 +1,11 @@
 // Walks two people through the whole app in Microsoft Edge and saves screenshots.
 // Needs the stubbed backend (see README), `node tests/e2e/stub.mjs` and `npx vite --port 5173`.
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { chromium } from "playwright-core";
+
+const axe = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
+const audited = new Set();
 
 const BASE = process.env.APP_URL ?? "http://localhost:5173";
 const OUT = process.env.SHOTS ?? "tests/ui/shots";
@@ -29,6 +34,20 @@ async function shot(page, label) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   if (overflow > 1) problems.push(`${label}: page scrolls sideways by ${overflow}px`);
   await page.screenshot({ path: `${OUT}/${label}.png`, fullPage: true });
+  await audit(page, label);
+}
+
+/** Accessibility check. Motion is switched off first, so half-faded text is not judged. */
+async function audit(page, label) {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.waitForTimeout(400);
+  await page.addScriptTag({ content: axe });
+  const found = await page.evaluate(async () => {
+    const r = await window.axe.run(document, { resultTypes: ["violations"] });
+    return r.violations.map((v) => `${v.impact} ${v.id}: ${v.nodes.slice(0, 2).map((n) => n.target.join(" ")).join(" ; ")}`);
+  });
+  for (const f of found) if (!audited.has(f)) (audited.add(f), problems.push(`${label} a11y ${f}`));
+  await page.emulateMedia({ reducedMotion: "no-preference" });
 }
 const step = (s) => console.log(`- ${s}`);
 
@@ -55,7 +74,7 @@ try {
   const add = (title) => a.locator("li", { has: a.getByRole("heading", { name: title, exact: true }) }).getByRole("button", { name: "Add" });
   await add("City Palace").click();
   await a.getByRole("button", { name: "Added" }).first().waitFor();
-  await a.getByRole("button", { name: "Heart Old Temple" }).click();
+  await a.getByRole("button", { name: "Heart Dosa Corner" }).click();
   await a.getByRole("button", { name: "Open trip" }).click();
 
   step("invite");

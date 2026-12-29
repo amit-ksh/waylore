@@ -77,6 +77,7 @@ export default function Landing() {
         </button>
       </header>
 
+      <main>
       <section className="hero">
         <motion.div initial="hidden" animate="show" variants={group}>
           <motion.h1 variants={rise}>
@@ -99,7 +100,7 @@ export default function Landing() {
           <div className="photo">
             <Scene />
             <motion.div className="photo-text" initial="hidden" animate="show" variants={group}>
-              <motion.h3 variants={rise}>Garden City day</motion.h3>
+              <motion.p variants={rise} className="photo-title">Garden City day</motion.p>
               <motion.div variants={rise} className="row">
                 <span className="pill yellow">Main quest</span>
                 <span className="pill green">Bengaluru</span>
@@ -177,6 +178,8 @@ export default function Landing() {
           <CityForm />
         </motion.div>
       </motion.section>
+
+      </main>
 
       <footer className="muted small">Map and place data © OpenStreetMap contributors. Places powered by Geoapify.</footer>
     </div>

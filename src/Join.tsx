@@ -17,7 +17,7 @@ export default function Join({ code }: { code: string }) {
         <div className="glass empty">This invite link no longer works. Ask for a new one.</div>
       ) : (
         <div className="glass empty">
-          <h2>Join the {data.name}</h2>
+          <h1 className="city">Join the {data.name}</h1>
           <p className="muted">{shortDate(data.startDate)} to {shortDate(data.endDate)}</p>
           {!session.ready ? (
             <SignInNeeded />

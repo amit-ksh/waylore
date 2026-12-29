@@ -53,7 +53,8 @@ input{font:600 15px inherit;font-family:inherit;color:var(--ink);background:tran
 .scene{width:100%;height:100%;display:block}
 .photo::after{content:"";position:absolute;inset:40% 0 0;background:linear-gradient(transparent,rgba(6,20,12,.92))}
 .photo-text{position:absolute;z-index:1;left:20px;right:20px;bottom:18px}
-.photo-text h3{font-size:26px;margin-bottom:10px}
+.photo-text h2,.photo-title{font-size:26px;font-weight:700;line-height:1.12;margin:0 0 10px}
+.three article h2{font-size:19px;font-weight:700}
 .stats{display:flex;margin:14px 0 0}
 .stats div{flex:1;display:flex;flex-direction:column-reverse;border-left:1px solid rgba(255,255,255,.25);padding-left:12px}
 .stats div:first-child{border:0;padding:0}
@@ -89,7 +90,7 @@ footer{margin-top:32px}
 .chip.on{background:var(--dock);color:var(--yellow)}
 .places{list-style:none;padding:0;margin:0;display:grid;gap:12px}
 .places li{display:flex;gap:14px;padding:18px}
-.places h3{margin:2px 0 0}
+.places h2{font-size:19px;font-weight:700;margin:2px 0 0;letter-spacing:-.02em}
 .dot{width:14px;height:14px;border-radius:50%;margin-top:4px;flex:none;background:var(--green)}
 .dot.food{background:#f0781f}.dot.activity{background:#e58ae8}.dot.event{background:var(--yellow)}
 .report{display:block;margin-top:10px;text-decoration:underline;font-size:13px}
@@ -172,7 +173,7 @@ fieldset{border:0;padding:0;margin:14px 0 0}legend{font-size:13px;font-weight:70
 
 .explore,.questgrid{display:grid;gap:18px 24px;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:start;margin-top:24px}
 .explore{grid-template-areas:"main trip" "main guide";grid-template-rows:auto 1fr}
-.explore>main{grid-area:main;min-width:0}.trip-area{grid-area:trip;margin-top:8px}.guide-area{grid-area:guide}
+.explore-main{grid-area:main;min-width:0}.trip-area{grid-area:trip;margin-top:8px}.guide-area{grid-area:guide}
 .questgrid{grid-template-areas:"map detail" "list detail";grid-template-rows:auto 1fr}
 .map-area{grid-area:map;min-width:0}.list-area{grid-area:list;align-content:start}.detail-area{grid-area:detail}
 .phone-only{display:none}

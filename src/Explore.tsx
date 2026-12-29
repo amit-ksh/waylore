@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { api } from "../convex/_generated/api";
 import type { Doc, Id } from "../convex/_generated/dataModel";
 import Guide from "./Guide";
+import { mixed } from "../convex/lib/planner";
 import { normalize } from "../convex/lib/rules";
 import { go, isoDay, reason, shortDate } from "./lib";
 import { useSession } from "./session";
@@ -50,10 +51,7 @@ export default function Explore({ city }: { city: string }) {
 
   const hearts = trip.data?.hearts ?? [];
   const added = new Set(trip.data?.quests.map((q) => q.stop.externalId));
-  // Web ideas first: they carry a quote.
-  const places = [...(data?.places ?? [])]
-    .filter((p) => filter === "all" || p.kind === filter)
-    .sort((a, b) => Number(Boolean(b.url)) - Number(Boolean(a.url)) || a.name.localeCompare(b.name));
+  const places = mixed((data?.places ?? []).filter((p) => filter === "all" || p.kind === filter));
 
   const search = (
     <form
@@ -83,7 +81,7 @@ export default function Explore({ city }: { city: string }) {
 
       {city && !failed && (
         <div className="explore">
-          <main>
+          <div className="explore-main">
             <div className="row between">
               <h1 className="city">{data?.city.name ?? city}</h1>
               {loading && <span className="pill yellow spin">Searching…</span>}
@@ -116,7 +114,7 @@ export default function Explore({ city }: { city: string }) {
                       <span className={`dot ${p.kind}`} />
                       <div className="grow">
                         <span className="muted small">{labels[p.kind]}</span>
-                        <h3>{p.name}</h3>
+                        <h2>{p.name}</h2>
                         {p.quote && <blockquote>“{p.quote}”</blockquote>}
                         {p.url && (
                           <a className="small" href={p.url} target="_blank" rel="noreferrer">
@@ -129,7 +127,7 @@ export default function Explore({ city }: { city: string }) {
                               <Icon name={added.has(p.externalId) ? "check" : "plus"} /> {added.has(p.externalId) ? "Added" : "Add"}
                             </button>
                             {tripId && (
-                              <motion.button whileTap={{ scale: 1.3 }} className={`heart ${liked ? "on" : ""}`} aria-pressed={liked} aria-label={`Heart ${p.name}`} onClick={() => heart.mutate({ ...session.auth, tripId, externalId: p.externalId })}>
+                              <motion.button whileTap={{ scale: 1.3 }} className={`heart ${liked ? "on" : ""}`} aria-pressed={liked} aria-label={`Heart ${p.name}, ${likes.length}`} onClick={() => heart.mutate({ ...session.auth, tripId, externalId: p.externalId })}>
                                 <Icon name="heart" /> {likes.length}
                               </motion.button>
                             )}
@@ -145,7 +143,7 @@ export default function Explore({ city }: { city: string }) {
               <button className="btn soft wide more" onClick={() => setShown((n) => n + 12)}>Show more ({places.length - shown})</button>
             )}
             {!loading && data && places.length === 0 && <div className="glass empty">Nothing found in this group.</div>}
-          </main>
+          </div>
 
             {data && data.city.status !== "error" && (
               <section className="glass trip-area">
