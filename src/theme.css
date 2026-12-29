@@ -29,8 +29,8 @@
   --r-s: 16px;
   --r-m: 24px;
   --r-l: 34px;
-  --edge-top: max(12px, var(--safe-area-inset-top, env(safe-area-inset-top)));
-  --edge-bottom: max(14px, var(--safe-area-inset-bottom, env(safe-area-inset-bottom)));
+  --edge-top: max(12px, env(safe-area-inset-top));
+  --edge-bottom: max(14px, env(safe-area-inset-bottom));
   --font: "Gabarito Variable", system-ui, sans-serif;
 }
 

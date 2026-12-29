@@ -146,7 +146,7 @@ export async function saveCity(data: { city: Doc<"cities">; places: Doc<"places"
   await Promise.all(Array.from({ length: 6 }, worker));
   // A missing photo only shows a toy; a missing piece of map would be a hole.
   if (lost > 0) throw new Error("Uncaught Error: Some of the map did not arrive. Check your connection and try again.");
-  if (import.meta.env.PROD && !isNative()) await saveApp();
+  if (import.meta.env.PROD) await saveApp();
   write(`city:${city.key}`, data);
   savedCities = [...savedCities.filter((c) => c.key !== city.key), { key: city.key, name: city.name, at: Date.now() }];
   write("cities", savedCities);
@@ -162,11 +162,9 @@ export async function dropCity(key: string) {
   tell();
 }
 
-export const isNative = () => Boolean((globalThis as { Capacitor?: { isNativePlatform(): boolean } }).Capacitor?.isNativePlatform());
-
 /** Starts the service worker, and keeps the saved app up to date with the one online. */
 export function startOffline() {
-  if (!import.meta.env.PROD || isNative() || !("serviceWorker" in navigator)) return;
+  if (!import.meta.env.PROD || !("serviceWorker" in navigator)) return;
   void navigator.serviceWorker.register("/sw.js").then(() => (savedCities.length && navigator.onLine ? saveApp() : undefined)).catch(() => {});
 }
 

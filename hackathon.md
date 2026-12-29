@@ -84,6 +84,5 @@ on an Android phone with the real services, using a guest identity.
 Added daily challenges and streaks counted on the server, sharing a position
 with a trip's crew for up to two hours, saved cities that open without a
 connection, and spoken answers and turns (`convex/lib/daily.ts`,
-`convex/crew.ts`, `src/offline.ts`, `src/speech.ts`). Added Android and iOS
-projects around the same app (`capacitor.config.ts`, `src/native.ts`). Neither
-has been built yet. Convex features: scheduled functions.
+`convex/crew.ts`, `src/offline.ts`, `src/speech.ts`). Convex features: scheduled
+functions.

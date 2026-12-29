@@ -10,17 +10,9 @@
     "test": "vitest run tests/unit",
     "build": "npm run typecheck && vite build",
     "test:e2e": "node tests/run.mjs e2e",
-    "test:ui": "node tests/run.mjs ui",
-    "app:android": "npm run build && cap sync android && cd android && gradlew assembleDebug",
-    "app:ios": "npm run build && cap sync ios && cap open ios"
+    "test:ui": "node tests/run.mjs ui"
   },
   "dependencies": {
-    "@capacitor-community/text-to-speech": "^9.0.1",
-    "@capacitor/app": "^9.0.3",
-    "@capacitor/browser": "^9.0.3",
-    "@capacitor/core": "^9.2.1",
-    "@capacitor/filesystem": "^9.0.0",
-    "@capacitor/share": "^9.0.3",
     "@convex-dev/action-cache": "^0.3.2",
     "@convex-dev/rate-limiter": "^0.5.0",
     "@convex-dev/react-query": "^0.1.0",
@@ -37,17 +29,16 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@capacitor/android": "^9.2.1",
-    "@capacitor/cli": "^9.2.1",
-    "@capacitor/ios": "^9.2.1",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
     "axe-core": "^4.14.1",
     "playwright-core": "^1.66.1",
+    "topojson-client": "^3.1.0",
     "typescript": "^5.9.3",
     "vite": "^8.4.6",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "world-atlas": "^2.0.2"
   }
 }

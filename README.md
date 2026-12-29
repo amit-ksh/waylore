@@ -84,16 +84,25 @@ npx convex deploy --cmd "npm run build"
 
 Then host `dist/`. `vercel.json` sends every path to the app. Set the keys on the production deployment too, and leave `SERVICES_STUB_URL` and `ALLOW_GUESTS` unset.
 
-## Phone apps
+## Phone app
 
-The same app runs on Android and iOS through [Capacitor](https://capacitorjs.com). The projects are in `android/` and `ios/`.
+`mobile/` is a native Android and iOS app in React Native (Expo). It uses the same backend, rules, words, map style and artwork as the website, and native parts for the rest: MapLibre for the map, a GPU-drawn globe, and the phone's own location, camera, microphone and voice.
 
 ```bash
-npm run app:android   # needs the Android SDK and JDK 21; makes android/app/build/outputs/apk/debug/app-debug.apk
-npm run app:ios       # needs a Mac with Xcode
+cd mobile
+npm install
+npx expo prebuild --platform android
+cd android && ./gradlew assembleRelease     # needs the Android SDK and JDK 17
 ```
 
-Set `VITE_CONVEX_URL` to the live backend and `VITE_APP_URL` to the website before building, or the app has nothing to talk to. In WorkOS, add the redirect `app.waylore://auth/callback` and the origins `https://localhost` (Android) and `capacitor://localhost` (iOS). `.github/workflows/apps.yml` builds both without any of this installed.
+The app is built to `mobile/android/app/build/outputs/apk/release/app-release.apk`. iOS needs a Mac: `npx expo run:ios`.
+
+| Setting | For |
+|---|---|
+| `EXPO_PUBLIC_CONVEX_URL` | The live backend. Without it the app looks for one on this computer, over USB with `adb reverse tcp:3210 tcp:3210` |
+| `EXPO_PUBLIC_APP_URL` | The website, used in invite links |
+
+In WorkOS, add the redirect `app.waylore://auth/callback`.
 
 ## Test
 

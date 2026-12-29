@@ -3,6 +3,7 @@ import { addProtocol, Map as MapView, Marker, setWorkerUrl, type GeoJSONSource }
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { CHECKIN_METRES, metres } from "../../convex/lib/geo";
+import { circle, framing, type Point } from "../../shared/camera";
 import { onPhone } from "../lib";
 import { mapPart, useSavedCities } from "../offline";
 import { kindName, thumb } from "../ui";
@@ -31,40 +32,6 @@ function globeView(inset: { left: number; bottom: number }) {
   return { zoom: Math.log2((across * Math.PI) / 512) + Math.log2(Math.cos((lat * Math.PI) / 180)), lat };
 }
 
-type Point = { lat: number; lng: number };
-/** The camera that shows every point inside the space the panels leave free, allowing for tilt and tall pins. */
-function framing(points: Point[], inset: { left: number; bottom: number; top: number }, pitch: number, bearing: number, closest: number) {
-  const x = (p: Point) => (p.lng + 180) / 360;
-  const y = (p: Point) => 0.5 - Math.log(Math.tan(Math.PI / 4 + (p.lat * Math.PI) / 360)) / (2 * Math.PI);
-  const turn = (-bearing * Math.PI) / 180;
-  const flat = points.map((p) => ({ x: x(p) * Math.cos(turn) - y(p) * Math.sin(turn), y: x(p) * Math.sin(turn) + y(p) * Math.cos(turn) }));
-  const [l, r] = [Math.min(...flat.map((p) => p.x)), Math.max(...flat.map((p) => p.x))];
-  const [t, b] = [Math.min(...flat.map((p) => p.y)), Math.max(...flat.map((p) => p.y))];
-  const w = Math.max(120, innerWidth - inset.left - 84);
-  const h = Math.max(120, innerHeight - inset.top - inset.bottom - 104);
-  // Tilted, the ground below the middle comes closer and spreads out, and the ground above shrinks away.
-  // The library's camera stands 1.5 screens from the middle, which gives how much ground fits each way.
-  const far = 1.5 * innerHeight;
-  const [sin, cos] = [Math.sin((pitch * Math.PI) / 180), Math.cos((pitch * Math.PI) / 180)];
-  const below = (far * h) / 2 / (far * cos + (h / 2) * sin);
-  const above = (far * h) / 2 / (far * cos - (h / 2) * sin);
-  const spread = far / (far - below * sin);
-  const scale = Math.min(512 * 2 ** closest, (below + above) / Math.max(1e-9, b - t), w / spread / Math.max(1e-9, r - l));
-  const zoom = Math.log2(scale / 512);
-  // Pins stand above their spot, so aim a little higher.
-  const mid = { x: (l + r) / 2, y: t + ((b - t) * above) / (below + above) - 22 / (scale * cos) };
-  const at = { x: mid.x * Math.cos(-turn) - mid.y * Math.sin(-turn), y: mid.x * Math.sin(-turn) + mid.y * Math.cos(-turn) };
-  return { center: [at.x * 360 - 180, (Math.atan(Math.sinh(Math.PI * (1 - 2 * at.y))) * 180) / Math.PI] as [number, number], zoom, pitch, bearing };
-}
-
-/** A circle on the ground, for how close a check-in must be. */
-function circle(at: { lat: number; lng: number }, radius: number) {
-  const ring = Array.from({ length: 49 }, (_, i) => {
-    const a = (i / 48) * 2 * Math.PI;
-    return [at.lng + ((radius / 111_320) * Math.cos(a)) / Math.cos((at.lat * Math.PI) / 180), at.lat + (radius / 110_540) * Math.sin(a)];
-  });
-  return { type: "Feature" as const, properties: {}, geometry: { type: "Polygon" as const, coordinates: [ring] } };
-}
 const nothing = { type: "FeatureCollection" as const, features: [] };
 const shape = (line?: number[]) =>
   line && line.length > 3
@@ -307,7 +274,7 @@ export default function WorldMap() {
       const points: Point[] = [target];
       for (let i = 0; i < line.length; i += 2) points.push({ lng: line[i], lat: line[i + 1] });
       if (here && metres(here, target) < 60_000) points.push(here);
-      to = framing(points, inset, 45, 0, 16.8);
+      to = framing({ width: innerWidth, height: innerHeight }, points, inset, 45, 0, 16.8);
     } else if (!place) {
       const globe = globeView(inset);
       to = { center: [first ? 70 : view.getCenter().lng, globe.lat], zoom: globe.zoom, pitch: 0, bearing: 0 };
@@ -315,7 +282,7 @@ export default function WorldMap() {
       to = { center: [picked.lng, picked.lat], zoom: view.getZoom() < 9 ? 15.4 : Math.max(15.4, Math.min(16.4, view.getZoom())), pitch: Math.max(TILT, view.getPitch()), bearing: view.getBearing() || -14 };
     } else {
       const near = scene.pins.filter((p) => metres(p, place) < 9000 || p.number).sort((a, b) => b.rank - a.rank).slice(0, 12);
-      to = near.length ? framing(near, inset, TILT, -14, 15) : { center: [place.lng, place.lat], zoom: 13, pitch: TILT, bearing: -14 };
+      to = near.length ? framing({ width: innerWidth, height: innerHeight }, near, inset, TILT, -14, 15) : { center: [place.lng, place.lat], zoom: 13, pitch: TILT, bearing: -14 };
     }
     if (first) view.jumpTo({ ...to, padding });
     else if (Math.abs(view.getZoom() - to.zoom) > 4) view.flyTo({ ...to, padding, duration: still() ? 0 : 3000, curve: 1.5 });

@@ -1,0 +1,37 @@
+{
+  "expo": {
+    "name": "Waylore",
+    "slug": "waylore",
+    "scheme": "app.waylore",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#d7f64a",
+    "ios": {
+      "bundleIdentifier": "app.waylore",
+      "supportsTablet": true,
+      "infoPlist": { "ITSAppUsesNonExemptEncryption": false }
+    },
+    "android": {
+      "package": "app.waylore",
+      "allowBackup": false,
+      "softwareKeyboardLayoutMode": "resize",
+      "adaptiveIcon": { "backgroundColor": "#d7f64a", "foregroundImage": "./assets/icon-front.png" },
+      "blockedPermissions": ["android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE", "android.permission.SYSTEM_ALERT_WINDOW"]
+    },
+    "plugins": [
+      "@maplibre/maplibre-react-native",
+      ["expo-audio", { "microphonePermission": "Speak to Pip or say your wishes for a trip. Recordings are deleted once written down." }],
+      ["expo-location", { "locationWhenInUsePermission": "Waylore shows where you are, draws the way to a quest, and checks you in when you arrive." }],
+      ["expo-image-picker", { "cameraPermission": "Take a photo of a quest you have finished.", "photosPermission": false, "microphonePermission": false }],
+      ["expo-splash-screen", { "backgroundColor": "#d7f64a", "image": "./assets/splash.png", "imageWidth": 190 }],
+      ["expo-build-properties", { "android": { "usesCleartextTraffic": true, "buildArchs": ["arm64-v8a"] } }],
+      "expo-secure-store",
+      "expo-web-browser",
+      "expo-font",
+      "expo-image",
+      "expo-sharing"
+    ]
+  }
+}

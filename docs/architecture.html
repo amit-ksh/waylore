@@ -64,8 +64,13 @@
 <li>Check-ins wait on the device and are sent in order. The server still decides what they are worth.</li>
 </ul>
 
-<h2>Phone apps</h2>
-<p>Capacitor puts the same build inside an Android and an iOS app. Signing in uses the phone's own browser and returns by link. Only sign-in and invite links can open the app from outside.</p>
+<h2>Phone app</h2>
+<p>A native app in React Native (<code>mobile/</code>). What both apps must agree on lives once: the server and its rules in <code>convex/</code>, and levels, badges, routes, words and camera framing in <code>shared/</code>. Native maps are flat, so the globe is a small GPU program that wraps a picture of the world round a ball.</p>
+<ul>
+<li>Sign-in opens the phone's own browser. The session is kept in the phone's secure store.</li>
+<li>Only an invite link can open a screen from outside.</li>
+<li>Saved cities use MapLibre's own offline store.</li>
+</ul>
 
 <h2>Scaling</h2>
 <ul>
@@ -116,6 +121,8 @@ src/
   City, Go, Reward, Trip, Trips, Me, Guide, Home, Join
   trip/          plan, quest, story
   theme.css      the design system
+shared/          levels, badges, routes, words and camera for both apps
+mobile/          the native Android and iOS app
 art/             Pip and the toys, modelled in code
 tests/           rules, end to end, and a two-person walkthrough</pre>
 
