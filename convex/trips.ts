@@ -4,7 +4,6 @@ import type { Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx } from "./_generated/server";
 import { searchPool } from "./lib/queue";
 import { guest, requireMember, requireViewer, viewer } from "./lib/viewer";
-import { stop } from "./schema";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const code = () => crypto.randomUUID().replace(/-/g, "");
@@ -85,6 +84,8 @@ export const get = query({
     const members = await ctx.db.query("members").withIndex("by_trip_user", (q) => q.eq("tripId", tripId)).take(20);
     const me = members.find((m) => m.userId === user._id);
     if (!trip || !me) return null;
+    // Organiser first, then in the order people joined.
+    members.sort((a, b) => Number(b.role === "organiser") - Number(a.role === "organiser") || a._creationTime - b._creationTime);
 
     const prefs = await ctx.db.query("preferences").withIndex("by_trip_user", (q) => q.eq("tripId", tripId)).take(20);
     const hearts = await ctx.db.query("hearts").withIndex("by_trip_place", (q) => q.eq("tripId", tripId)).take(500);
@@ -100,7 +101,7 @@ export const get = query({
     return {
       trip,
       me: { role: me.role, points: me.points },
-      // Others learn only that someone has answered, never what.
+      // Budgets are never returned. Others see that someone answered; food needs appear only as one combined list.
       members: members.map((m) => ({
         id: m.userId,
         name: names.get(m.userId)!,
@@ -109,6 +110,7 @@ export const get = query({
         answered: prefs.some((p) => p.userId === m.userId),
         you: m.userId === user._id,
       })),
+      foodNeeds: [...new Set(prefs.map((p) => p.foodNeeds.trim()).filter(Boolean))],
       mine: own ? { interests: own.interests, pace: own.pace, foodNeeds: own.foodNeeds, dailyLimit: own.dailyLimit } : null,
       hearts: hearts.map((h) => ({ externalId: h.externalId, yours: h.userId === user._id })),
       plans: plans.map((p) => ({
@@ -156,13 +158,20 @@ export async function nextOrder(ctx: MutationCtx, tripId: Id<"trips">) {
 }
 
 export const addQuest = mutation({
-  args: { guest, tripId: v.id("trips"), type: v.union(v.literal("main"), v.literal("side")), stop },
+  args: { guest, tripId: v.id("trips"), type: v.union(v.literal("main"), v.literal("side")), externalId: v.string() },
   handler: async (ctx, args) => {
     await requireMember(ctx, args.tripId, args.guest);
+    const trip = await ctx.db.get("trips", args.tripId);
+    const place = await ctx.db
+      .query("places")
+      .withIndex("by_city", (q) => q.eq("cityKey", trip!.cityKey).eq("externalId", args.externalId))
+      .first();
+    if (!place) throw new Error("That place is no longer listed");
+    const { _id, _creationTime, cityKey, searchedAt, ...copy } = place;
     const quests = await ctx.db.query("quests").withIndex("by_trip", (q) => q.eq("tripId", args.tripId)).take(80);
-    if (quests.some((q) => q.stop.externalId === args.stop.externalId)) return;
+    if (quests.some((q) => q.stop.externalId === args.externalId)) return;
     if (quests.length >= 60) throw new Error("This trip has enough stops");
-    await ctx.db.insert("quests", { tripId: args.tripId, type: args.type, day: 1, order: await nextOrder(ctx, args.tripId), stop: args.stop });
+    await ctx.db.insert("quests", { tripId: args.tripId, type: args.type, day: 1, order: await nextOrder(ctx, args.tripId), stop: copy });
   },
 });
 

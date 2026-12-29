@@ -3,3 +3,4 @@ dist/
 .env*
 !.env.example
 .convex/
+tests/ui/shots/

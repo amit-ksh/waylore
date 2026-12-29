@@ -24,15 +24,16 @@ export const allow = internalMutation({
 });
 
 /** Speech to text. The recording and AssemblyAI's copy are deleted whatever happens. */
-async function transcribe(ctx: ActionCtx, storageId: Id<"_storage">): Promise<string> {
+async function transcribe(ctx: ActionCtx, secret: string | undefined, storageId: Id<"_storage">): Promise<string> {
   let transcriptId: string | undefined;
-  const headers = { authorization: key("ASSEMBLYAI_API_KEY") };
   const call = async (path: string, init?: RequestInit) => {
+    const headers = { authorization: key("ASSEMBLYAI_API_KEY") };
     const res = await fetch(endpoint(`https://api.assemblyai.com/v2/${path}`), { ...init, headers: { ...headers, ...init?.headers } });
     if (!res.ok) throw new Error(`AssemblyAI request failed with status ${res.status}`);
     return await res.json();
   };
   try {
+    await ctx.runMutation(internal.voice.allow, { guest: secret });
     const audio = await ctx.storage.get(storageId);
     if (!audio) throw new Error("The recording did not upload");
     if (audio.size > 8_000_000) throw new Error("The recording is too long");
@@ -59,8 +60,7 @@ async function transcribe(ctx: ActionCtx, storageId: Id<"_storage">): Promise<st
 export const question = action({
   args: { guest, storageId: v.id("_storage") },
   handler: async (ctx, args): Promise<string> => {
-    await ctx.runMutation(internal.voice.allow, { guest: args.guest });
-    return (await transcribe(ctx, args.storageId)).slice(0, 200);
+    return (await transcribe(ctx, args.guest, args.storageId)).slice(0, 200);
   },
 });
 
@@ -68,8 +68,7 @@ export const question = action({
 export const preferences = action({
   args: { guest, storageId: v.id("_storage") },
   handler: async (ctx, args): Promise<{ heard: string; interests: string[]; pace: "easy" | "full"; foodNeeds: string }> => {
-    await ctx.runMutation(internal.voice.allow, { guest: args.guest });
-    const heard = await transcribe(ctx, args.storageId);
+    const heard = await transcribe(ctx, args.guest, args.storageId);
     let wishes = null;
     try {
       wishes = await extractWishes(heard);

@@ -42,6 +42,18 @@ export default function Crew({ data, tripId }: TabProps) {
       </section>
       <section className="glass">
         <h2>Crew</h2>
+        {session.name === "Traveller" && (
+          <form
+            className="askbar"
+            onSubmit={(e) => {
+              e.preventDefault();
+              session.rename(String(new FormData(e.currentTarget).get("name")));
+            }}
+          >
+            <input name="name" aria-label="Your name" placeholder="Add your name so your crew knows you" maxLength={40} required />
+            <button className="btn">Save</button>
+          </form>
+        )}
         <ul className="people">
           {data.members.map((m) => (
             <li key={m.id}>

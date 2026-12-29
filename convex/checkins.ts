@@ -31,7 +31,12 @@ export const checkIn = mutation({
     const points = POINTS[quest.type][method];
     if (old) {
       // Arriving later upgrades "visited" to "verified"; nothing is counted twice.
-      if (old.method === "verified" || method === "visited") return { method: old.method, gained: 0 };
+      if (old.method === "verified" || method === "visited") {
+        if (args.photoId && !old.photoId) await ctx.db.patch("checkins", old._id, { photoId: args.photoId });
+        else if (args.photoId) await ctx.storage.delete(args.photoId);
+        return { method: old.method, gained: 0 };
+      }
+      if (args.photoId && old.photoId) await ctx.storage.delete(old.photoId);
       await ctx.db.patch("checkins", old._id, { method, points, photoId: args.photoId ?? old.photoId });
       await ctx.db.patch("members", member._id, { points: member.points + points - old.points });
       return { method, gained: points - old.points };

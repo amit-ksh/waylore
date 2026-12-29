@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { api } from "../convex/_generated/api";
 import type { Doc, Id } from "../convex/_generated/dataModel";
 import Guide from "./Guide";
+import { normalize } from "../convex/lib/rules";
 import { go, isoDay, reason, shortDate } from "./lib";
 import { useSession } from "./session";
 import Shell from "./Shell";
@@ -13,11 +14,11 @@ import { Icon } from "./ui";
 const filters = ["all", "sight", "food", "activity", "event"] as const;
 export const labels = { all: "All", sight: "Sights", food: "Food", activity: "Activities", event: "Events" };
 
-const toStop = ({ externalId, name, kind, lat, lng, quote, url }: Doc<"places">) => ({ externalId, name, kind, lat, lng, quote, url });
-
 export default function Explore({ city }: { city: string }) {
   const session = useSession();
   const [filter, setFilter] = useState<(typeof filters)[number]>("all");
+  const [shown, setShown] = useState(12);
+  useEffect(() => setShown(12), [city, filter]);
   const [dates, setDates] = useState({ start: isoDay(), end: isoDay(1) });
 
   const request = useMutation({ mutationFn: useConvexMutation(api.cities.request) });
@@ -26,9 +27,11 @@ export default function Explore({ city }: { city: string }) {
     if (city) mutate({ name: city });
   }, [city, mutate]);
 
-  const cityKey = city ? request.data : undefined;
+  // If starting a search fails (say the daily limit), a city already stored still shows.
+  const cityKey = city ? (request.data ?? (request.isError ? normalize(city) : undefined)) : undefined;
   const { data } = useQuery(convexQuery(api.cities.get, cityKey ? { key: cityKey } : "skip"));
-  const loading = Boolean(city) && !request.isError && data?.city.status !== "ready" && data?.city.status !== "error";
+  const failed = request.isError && !data;
+  const loading = Boolean(city) && !failed && data?.city.status !== "ready" && data?.city.status !== "error";
 
   const mine = useQuery(convexQuery(api.trips.mine, session.ready ? session.auth : "skip"));
   const tripId = mine.data?.find((t) => t.cityKey === cityKey)?._id;
@@ -41,17 +44,16 @@ export default function Explore({ city }: { city: string }) {
   const add = useMutation({
     mutationFn: async (place: Doc<"places">) => {
       const id = tripId ?? (await create.mutateAsync({ ...session.auth, cityKey: cityKey!, startDate: dates.start, endDate: dates.end }));
-      await addQuest({ ...session.auth, tripId: id as Id<"trips">, type: place.kind === "event" ? "side" : "main", stop: toStop(place) });
+      await addQuest({ ...session.auth, tripId: id as Id<"trips">, type: place.kind === "event" ? "side" : "main", externalId: place.externalId });
     },
   });
 
   const hearts = trip.data?.hearts ?? [];
   const added = new Set(trip.data?.quests.map((q) => q.stop.externalId));
-  // Web ideas first: they carry a quote. One card per name.
+  // Web ideas first: they carry a quote.
   const places = [...(data?.places ?? [])]
-    .sort((a, b) => Number(Boolean(b.url)) - Number(Boolean(a.url)) || a.name.localeCompare(b.name))
-    .filter((p, i, all) => all.findIndex((x) => x.name.toLowerCase() === p.name.toLowerCase()) === i)
-    .filter((p) => filter === "all" || p.kind === filter);
+    .filter((p) => filter === "all" || p.kind === filter)
+    .sort((a, b) => Number(Boolean(b.url)) - Number(Boolean(a.url)) || a.name.localeCompare(b.name));
 
   const search = (
     <form
@@ -79,8 +81,8 @@ export default function Explore({ city }: { city: string }) {
       )}
       {request.isError && <div className="glass empty error">{reason(request.error)}</div>}
 
-      {city && !request.isError && (
-        <div className="columns">
+      {city && !failed && (
+        <div className="explore">
           <main>
             <div className="row between">
               <h1 className="city">{data?.city.name ?? city}</h1>
@@ -98,12 +100,15 @@ export default function Explore({ city }: { city: string }) {
                   {labels[f]}
                 </button>
               ))}
+              {data?.city.researched && (
+                <button className="chip phone-only" onClick={() => document.getElementById("guide")?.scrollIntoView({ behavior: "smooth" })}>Ask the guide ↓</button>
+              )}
             </div>
             {(add.isError || heart.isError) && <p className="error">{reason(add.error ?? heart.error)}</p>}
             {loading && places.length === 0 && [0, 1, 2].map((i) => <div key={i} className="glass skeleton" />)}
             <ul className="places">
               <AnimatePresence initial={false}>
-                {places.map((p) => {
+                {places.slice(0, shown).map((p) => {
                   const likes = hearts.filter((h) => h.externalId === p.externalId);
                   const liked = likes.some((h) => h.yours);
                   return (
@@ -136,12 +141,14 @@ export default function Explore({ city }: { city: string }) {
                 })}
               </AnimatePresence>
             </ul>
+            {places.length > shown && (
+              <button className="btn soft wide more" onClick={() => setShown((n) => n + 12)}>Show more ({places.length - shown})</button>
+            )}
             {!loading && data && places.length === 0 && <div className="glass empty">Nothing found in this group.</div>}
           </main>
 
-          <div className="stack-col">
             {data && data.city.status !== "error" && (
-              <section className="glass">
+              <section className="glass trip-area">
                 <h2>Your trip</h2>
                 {!session.ready ? (
                   session.workos ? <button className="btn" onClick={session.signIn}>Sign in to plan</button> : <p className="muted">Getting things ready…</p>
@@ -168,8 +175,9 @@ export default function Explore({ city }: { city: string }) {
                 )}
               </section>
             )}
-            <Guide cityKey={cityKey} enabled={Boolean(data?.city.researched)} />
-          </div>
+            <div className="guide-area">
+              <Guide cityKey={cityKey} enabled={Boolean(data?.city.researched)} />
+            </div>
         </div>
       )}
     </Shell>

@@ -44,7 +44,8 @@ export default function Trip({ tripId, tab }: { tripId: string; tab: string }) {
             </div>
             <button className="btn soft" onClick={() => go(`/explore?city=${encodeURIComponent(data.trip.cityKey)}`)}>Add places</button>
           </div>
-          <nav className="row chips tabs" aria-label="Trip">
+          {/* Keeps the current tab visible on narrow screens. */}
+          <nav className="row chips tabs" aria-label="Trip" ref={(el) => el?.querySelector('[aria-current="page"]')?.scrollIntoView({ inline: "nearest", block: "nearest" })}>
             {Object.entries(tabs).map(([key, [label]]) => (
               <button key={key} className={`chip ${key === current ? "on" : ""}`} aria-current={key === current ? "page" : undefined} onClick={() => go(`/trip/${tripId}?tab=${key}`)}>
                 {label}

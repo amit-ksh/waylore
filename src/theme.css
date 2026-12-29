@@ -26,7 +26,7 @@ input{font:600 15px inherit;font-family:inherit;color:var(--ink);background:tran
 .icon{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px;flex:none}
 .muted{color:var(--muted)} .small{font-size:13px} .lede{font-size:18px;color:var(--muted);max-width:34em}
 .shell{max-width:1140px;margin:0 auto;padding:20px clamp(16px,4vw,36px) 48px}
-.shell section{margin-top:clamp(64px,10vw,120px)}
+.landing section{margin-top:clamp(64px,10vw,120px)}
 .shell.app{padding-bottom:110px}
 .top{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .logo{display:inline-flex;gap:8px;align-items:center;font-size:22px;font-weight:800;letter-spacing:-.03em;color:var(--ink)}
@@ -101,7 +101,7 @@ footer{margin-top:32px}
 @media (prefers-reduced-motion:reduce){.spin{animation:none}}
 @media (max-width:860px){
   .hero,.two,.columns{grid-template-columns:minmax(0,1fr)}
-  .guide{position:static;scroll-margin-top:16px}
+  .guide{scroll-margin-top:16px}
 }
 
 /* app screens */
@@ -169,3 +169,16 @@ fieldset{border:0;padding:0;margin:14px 0 0}legend{font-size:13px;font-weight:70
 .tabs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}.tabs .chip{white-space:nowrap}
 @media (prefers-reduced-motion:reduce){.round.live,.talk.live,.skeleton{animation:none}}
 @media (max-width:560px){.cityform.slim{order:3;max-width:none;flex-basis:100%}}
+
+.explore,.questgrid{display:grid;gap:18px 24px;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:start;margin-top:24px}
+.explore{grid-template-areas:"main trip" "main guide";grid-template-rows:auto 1fr}
+.explore>main{grid-area:main;min-width:0}.trip-area{grid-area:trip;margin-top:8px}.guide-area{grid-area:guide}
+.questgrid{grid-template-areas:"map detail" "list detail";grid-template-rows:auto 1fr}
+.map-area{grid-area:map;min-width:0}.list-area{grid-area:list;align-content:start}.detail-area{grid-area:detail}
+.phone-only{display:none}
+.more{margin-top:12px}
+@media (max-width:860px){
+  .explore{grid-template-columns:minmax(0,1fr);grid-template-areas:"trip" "main" "guide";grid-template-rows:none}
+  .questgrid{grid-template-columns:minmax(0,1fr);grid-template-areas:"map" "detail" "list";grid-template-rows:none}
+  .phone-only{display:inline-block}
+}

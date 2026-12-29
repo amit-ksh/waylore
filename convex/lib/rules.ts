@@ -2,6 +2,8 @@
 
 export const DAY = 24 * 60 * 60 * 1000;
 export const MAX_SEARCH_CITIES = 2;
+/** After this long a job that never finished is treated as lost. */
+export const STALE_JOB = 5 * 60 * 1000;
 export const TTL = {
   geo: 30 * DAY,
   web: 7 * DAY,

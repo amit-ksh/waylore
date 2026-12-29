@@ -51,6 +51,7 @@ export default defineSchema({
     inviteCode: v.string(),
     status: v.union(v.literal("planning"), v.literal("voting"), v.literal("active")),
     building: v.boolean(),
+    buildStartedAt: v.optional(v.number()),
     planError: v.optional(v.string()),
   }).index("by_inviteCode", ["inviteCode"]),
 

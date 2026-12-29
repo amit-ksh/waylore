@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation, mutation, query } from "./_generated/server";
 import { searchCache } from "./lib/caches";
-import { normalize, questionQuery } from "./lib/rules";
+import { STALE_JOB, normalize, questionQuery } from "./lib/rules";
 import { limits, searchPool } from "./lib/queue";
 
 export const get = query({
@@ -22,7 +22,8 @@ export const ask = mutation({
       .query("answers")
       .withIndex("by_city_question", (q) => q.eq("cityKey", cityKey).eq("questionKey", questionKey))
       .unique();
-    if (hit && (hit.status === "pending" || hit.expiresAt > Date.now())) return hit._id;
+    const running = hit?.status === "pending" && Date.now() - hit.searchedAt < STALE_JOB;
+    if (hit && (running || (hit.status !== "pending" && hit.expiresAt > Date.now()))) return hit._id;
 
     const limit = await limits.limit(ctx, "newQuestion");
     if (!limit.ok) throw new Error("Search is full for today. Saved answers still work.");

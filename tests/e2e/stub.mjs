@@ -80,7 +80,11 @@ export function startStub(port = PORT) {
     }
     send({ error: "unknown" }, 404);
   });
-  return new Promise((resolve) => server.listen(port, "127.0.0.1", () => resolve(server)));
+  return new Promise((resolve, reject) => {
+    // A stub already running for the browser walkthrough is reused.
+    server.once("error", (e) => (e.code === "EADDRINUSE" ? resolve({ close() {} }) : reject(e)));
+    server.listen(port, "127.0.0.1", () => resolve(server));
+  });
 }
 
 if (process.argv[1]?.endsWith("stub.mjs")) await startStub();

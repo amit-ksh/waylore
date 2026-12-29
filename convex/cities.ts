@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation, mutation, query } from "./_generated/server";
 import { stop } from "./schema";
-import { MAX_SEARCH_CITIES, TTL, normalize } from "./lib/rules";
+import { MAX_SEARCH_CITIES, STALE_JOB, TTL, normalize } from "./lib/rules";
 import { limits, searchPool } from "./lib/queue";
 
 export const get = query({
@@ -23,7 +23,8 @@ export const request = mutation({
     if (key.length < 2) throw new Error("Type a city name");
     const city = await ctx.db.query("cities").withIndex("by_key", (q) => q.eq("key", key)).unique();
     // Checking and inserting in one transaction means two visitors cannot start two jobs.
-    if (city && city.status !== "error" && Date.now() - city.fetchedAt < TTL.web) return key;
+    const keep = city?.status === "ready" ? TTL.web : city?.status === "loading" ? STALE_JOB : 0;
+    if (city && Date.now() - city.fetchedAt < keep) return key;
 
     const limit = await limits.limit(ctx, "newCity");
     if (!limit.ok) throw new Error("Search is full for today. Cities already searched still work.");
@@ -43,18 +44,29 @@ export const request = mutation({
   },
 });
 
-/** Updates places by their id, so a refresh never removes one a trip refers to. */
+/**
+ * One record per place. A web idea joins the map place of the same name and keeps its id, so hearts
+ * and quests still point at it; a refresh never removes a place a trip refers to.
+ */
 export const savePlaces = internalMutation({
   args: { cityKey: v.string(), places: v.array(stop) },
   handler: async (ctx, { cityKey, places }) => {
+    const stored = await ctx.db.query("places").withIndex("by_city", (q) => q.eq("cityKey", cityKey)).take(300);
     for (const p of places) {
-      const old = await ctx.db
-        .query("places")
-        .withIndex("by_city", (q) => q.eq("cityKey", cityKey).eq("externalId", p.externalId))
-        .first();
-      const doc = { ...p, cityKey, searchedAt: Date.now() };
-      if (old) await ctx.db.replace("places", old._id, doc);
-      else await ctx.db.insert("places", doc);
+      const old = stored.find((x) => x.externalId === p.externalId) ?? stored.find((x) => normalize(x.name) === normalize(p.name));
+      if (old) {
+        await ctx.db.patch("places", old._id, {
+          ...p,
+          externalId: old.externalId,
+          lat: old.lat ?? p.lat,
+          lng: old.lng ?? p.lng,
+          kind: p.url ? p.kind : old.kind,
+          searchedAt: Date.now(),
+        });
+      } else {
+        const id = await ctx.db.insert("places", { ...p, cityKey, searchedAt: Date.now() });
+        stored.push((await ctx.db.get("places", id))!);
+      }
     }
   },
 });

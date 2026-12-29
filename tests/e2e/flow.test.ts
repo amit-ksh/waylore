@@ -57,7 +57,10 @@ describe("city and guide", () => {
     const names = city.places.map((p) => p.name);
     expect(names).toEqual(expect.arrayContaining(["City Palace", "Coffee House", "Green Garden"]));
     expect(names).not.toContain("Invented Tower");
-    const web = city.places.find((p) => p.name === "City Palace" && p.url);
+    // The map place and the web idea are one record.
+    expect(names.filter((n) => n === "City Palace")).toHaveLength(1);
+    const web = city.places.find((p) => p.name === "City Palace");
+    expect(web!.externalId).toBe("geo-City Palace");
     expect(web).toMatchObject({ url: "https://example.org/guide" });
     expect(web!.lat).toBeTypeOf("number");
   });
@@ -129,6 +132,13 @@ describe("a trip", () => {
     expect((await trip(alice))!.hearts).toEqual([{ externalId: "geo-Old Temple", yours: true }]);
   });
 
+  it("adds a quest only from a stored place", async () => {
+    await expect(db.mutation(api.trips.addQuest, { guest: bob, tripId, type: "side", externalId: "made-up" })).rejects.toThrow(/no longer listed/);
+    await db.mutation(api.trips.addQuest, { guest: bob, tripId, type: "side", externalId: "geo-Boat Club" });
+    await db.mutation(api.trips.addQuest, { guest: bob, tripId, type: "side", externalId: "geo-Boat Club" });
+    expect((await trip(bob))!.quests.map((q) => q.stop.name)).toEqual(["Boat Club"]);
+  });
+
   it("turns speech into preferences and deletes both copies of the recording", async () => {
     const upload = await db.mutation(api.voice.uploadUrl, { guest: bob });
     const { storageId } = await (await fetch(upload, { method: "POST", headers: { "content-type": "audio/webm" }, body: new Blob(["sound"]) })).json();
@@ -147,6 +157,10 @@ describe("a trip", () => {
     expect(seenByAlice).not.toContain("317");
     expect((await trip(alice))!.members.every((m) => m.answered)).toBe(true);
     expect((await trip(bob))!.mine!.dailyLimit).toBe(317);
+    // Nobody without a membership can read or change anything.
+    expect(await db.query(api.trips.get, { guest: "x".repeat(64), tripId })).toBeNull();
+    await expect(db.mutation(api.planning.savePreferences, { guest: eve, ...wishes })).rejects.toThrow(/not on this trip/);
+    await expect(db.mutation(api.checkins.uploadUrl, { guest: eve, tripId })).rejects.toThrow(/not on this trip/);
   });
 
   it("builds plans within the lowest estimate and locks preferences", async () => {
@@ -155,6 +169,7 @@ describe("a trip", () => {
     const state = (await until(() => trip(alice), (t) => !t!.trip.building && t!.plans.length > 0, "plans"))!;
     expect(state.trip.status).toBe("voting");
     for (const plan of state.plans) {
+      expect(plan.stops.some((s) => s.stop.kind === "event")).toBe(false);
       expect(plan.currency).toBe("INR");
       expect(plan.estCost!).toBeLessThanOrEqual(317);
     }

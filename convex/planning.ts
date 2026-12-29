@@ -6,6 +6,7 @@ import { SIDE_QUEST_METRES, metres } from "./lib/geo";
 import { buildPlans, tripDays, type Candidate } from "./lib/planner";
 import { limits, searchPool } from "./lib/queue";
 import { report } from "./lib/report";
+import { STALE_JOB } from "./lib/rules";
 import { guest, requireMember } from "./lib/viewer";
 import { stop } from "./schema";
 import { nextOrder } from "./trips";
@@ -44,10 +45,11 @@ export const generate = mutation({
     const { member } = await requireMember(ctx, args.tripId, args.guest);
     if (member.role !== "organiser") throw new Error("Only the organiser can make plans");
     const trip = await ctx.db.get("trips", args.tripId);
-    if (!trip || trip.status !== "planning" || trip.building) return;
+    const running = trip?.building && Date.now() - (trip.buildStartedAt ?? 0) < STALE_JOB;
+    if (!trip || trip.status !== "planning" || running) return;
     const limit = await limits.limit(ctx, "newPlans");
     if (!limit.ok) throw new Error("Planning is full for today");
-    await ctx.db.patch("trips", args.tripId, { building: true, planError: undefined });
+    await ctx.db.patch("trips", args.tripId, { building: true, buildStartedAt: Date.now(), planError: undefined });
     await searchPool.enqueueAction(ctx, internal.planning.build, { tripId: args.tripId });
   },
 });
@@ -61,7 +63,8 @@ export const inputs = internalQuery({
     const places = await ctx.db.query("places").withIndex("by_city", (q) => q.eq("cityKey", trip.cityKey)).take(150);
     const hearts = await ctx.db.query("hearts").withIndex("by_trip_place", (q) => q.eq("tripId", tripId)).take(500);
     const prefs = await ctx.db.query("preferences").withIndex("by_trip_user", (q) => q.eq("tripId", tripId)).take(20);
-    const candidates: Candidate[] = places.map(({ _id, _creationTime, cityKey, searchedAt, ...stop }) => ({
+    // Events may be for other dates, so people add those by hand.
+    const candidates: Candidate[] = places.filter((p) => p.kind !== "event").map(({ _id, _creationTime, cityKey, searchedAt, ...stop }) => ({
       stop,
       hearts: hearts.filter((h) => h.externalId === stop.externalId).length,
     }));
@@ -71,7 +74,7 @@ export const inputs = internalQuery({
       days: tripDays(trip.startDate, trip.endDate),
       candidates,
       wishes: {
-        interests: [...new Set(prefs.flatMap((p) => [...p.interests, p.foodNeeds]).filter(Boolean))],
+        interests: [...new Set(prefs.flatMap((p) => p.interests).filter(Boolean))],
         pace: prefs.some((p) => p.pace === "easy") || !prefs.length ? ("easy" as const) : ("full" as const),
         lowestLimit: limitsGiven.length ? Math.min(...limitsGiven) : undefined,
       },

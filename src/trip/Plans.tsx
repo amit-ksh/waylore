@@ -28,7 +28,7 @@ export default function Plans({ data, tripId }: TabProps) {
           <>
             <p className="muted">{waiting.length ? `Still waiting for ${waiting.join(", ")}. You can go ahead without them.` : "Everyone has answered."}</p>
             {organiser ? (
-              <button className="btn" disabled={generate.isPending} onClick={() => generate.mutate({ ...session.auth, tripId })}>Make three plans</button>
+              <button className="btn" disabled={generate.isPending} onClick={() => generate.mutate({ ...session.auth, tripId })}>Make plans</button>
             ) : (
               <p>The organiser makes the plans.</p>
             )}
@@ -46,6 +46,7 @@ export default function Plans({ data, tripId }: TabProps) {
         {organiser && <button className="btn soft" onClick={() => reopen.mutate({ ...session.auth, tripId })}>Start planning again</button>}
       </div>
       {data.trip.planError && <p className="error">{data.trip.planError}</p>}
+      {data.foodNeeds.length > 0 && <p className="small muted">Food needs in your crew: {data.foodNeeds.join("; ")}. Check menus; plans do not verify them.</p>}
       {error && <p className="error">{reason(error)}</p>}
       <div className="three">
         {data.plans.map((plan) => (

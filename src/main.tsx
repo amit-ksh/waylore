@@ -36,6 +36,7 @@ function providers(children: React.ReactNode) {
       </ConvexProvider>
     );
   return (
+    // devMode keeps the refresh token in local storage, needed without a custom WorkOS domain.
     <AuthKitProvider clientId={WORKOS_CLIENT_ID} redirectUri={location.origin} devMode>
       <ConvexProviderWithAuthKit client={convex} useAuth={useAuth}>
         <QueryClientProvider client={client}>

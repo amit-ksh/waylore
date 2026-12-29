@@ -19,7 +19,7 @@ export default function Quests({ data, tripId }: TabProps) {
   const [picked, setPicked] = useState<string>();
   const [you, setYou] = useState<Position | null>(null);
   const [photo, setPhoto] = useState<File | null>(null);
-  const [result, setResult] = useState("");
+  const [result, setResult] = useState({ questId: "", text: "" });
   const city = useQuery(convexQuery(api.cities.get, { key: data.trip.cityKey }));
 
   const mine = (q: TripData["quests"][number]) => q.checkins.find((c) => c.yours);
@@ -37,10 +37,11 @@ export default function Quests({ data, tripId }: TabProps) {
       const photoId = photo ? await upload(await uploadUrl({ ...session.auth, tripId }), photo) : undefined;
       return await checkIn({ ...session.auth, tripId, questId, ...(position ?? {}), photoId: photoId as Id<"_storage"> | undefined });
     },
-    onSuccess: ({ method, gained }) => {
+    onSuccess: ({ method, gained }, questId) => {
       setPhoto(null);
+      setPicked(questId);
       const label = method === "verified" ? "Verified here" : "Marked visited";
-      setResult(gained ? `${label} · +${gained} points` : `${label}. No new points.`);
+      setResult({ questId, text: gained ? `${label} · +${gained} points` : `${label}. No new points.` });
     },
   });
 
@@ -63,29 +64,11 @@ export default function Quests({ data, tripId }: TabProps) {
         <button className="btn soft" onClick={async () => setYou(await locate())}>Where am I?</button>
       </div>
       <div className="bar"><motion.i initial={{ width: 0 }} animate={{ width: `${(done / data.quests.length) * 100}%` }} /></div>
-      <div className="columns">
-        <div className="stack-col">
-          <RouteMap quests={data.quests} you={you} selected={current._id} onSelect={(id) => { setPicked(id); setResult(""); }} />
-          <ul className="questlist">
-            {data.quests.map((q) => (
-              <li key={q._id}>
-                <button className={`glass quest ${q._id === current._id ? "on" : ""}`} onClick={() => { setPicked(q._id); setResult(""); }} aria-pressed={q._id === current._id}>
-                  <span className={`dot ${q.stop.kind}`} />
-                  <span className="grow">
-                    <span className="muted small">Day {q.day} · {q.type === "main" ? "Main quest" : "Side quest"}</span>
-                    <b>{q.stop.name}</b>
-                  </span>
-                  {mine(q) ? (
-                    <span className="pill green">{mine(q)!.method === "verified" ? "Verified" : "Visited"}</span>
-                  ) : (
-                    <span className="pill soft">{q.type === "main" ? "100" : "40"} pts</span>
-                  )}
-                </button>
-              </li>
-            ))}
-          </ul>
+      <div className="questgrid">
+        <div className="map-area">
+          <RouteMap quests={data.quests} you={you} selected={current._id} onSelect={setPicked} />
         </div>
-        <div className="stack-col">
+        <div className="stack-col detail-area">
           <AnimatePresence mode="wait">
             <motion.section key={current._id} className="glass" initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }}>
               <span className={`pill ${current.type === "main" ? "yellow" : "soft"}`}>{current.type === "main" ? "Main quest" : "Side quest"}</span>
@@ -109,7 +92,7 @@ export default function Quests({ data, tripId }: TabProps) {
                   <p className="muted small">Within 150 m counts as "verified here". Elsewhere it is marked visited for fewer points.</p>
                 </>
               )}
-              {result && <motion.p className="celebrate" initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} aria-live="polite">{result}</motion.p>}
+              {result.questId === current._id && <motion.p className="celebrate" initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} aria-live="polite">{result.text}</motion.p>}
               {(arrive.isError || removeQuest.isError) && <p className="error">{reason(arrive.error ?? removeQuest.error)}</p>}
               {current.checkins.length > 0 && (
                 <ul className="people">
@@ -127,6 +110,24 @@ export default function Quests({ data, tripId }: TabProps) {
           </AnimatePresence>
           <Guide cityKey={data.trip.cityKey} enabled={Boolean(city.data?.city.researched)} about={current.stop.name} />
         </div>
+          <ul className="questlist list-area">
+            {data.quests.map((q) => (
+              <li key={q._id}>
+                <button className={`glass quest ${q._id === current._id ? "on" : ""}`} onClick={() => { setPicked(q._id); }} aria-pressed={q._id === current._id}>
+                  <span className={`dot ${q.stop.kind}`} />
+                  <span className="grow">
+                    <span className="muted small">Day {q.day} · {q.type === "main" ? "Main quest" : "Side quest"}</span>
+                    <b>{q.stop.name}</b>
+                  </span>
+                  {mine(q) ? (
+                    <span className="pill green">{mine(q)!.method === "verified" ? "Verified" : "Visited"}</span>
+                  ) : (
+                    <span className="pill soft">{q.type === "main" ? "100" : "40"} pts</span>
+                  )}
+                </button>
+              </li>
+            ))}
+          </ul>
       </div>
     </>
   );

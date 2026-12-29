@@ -69,7 +69,7 @@ function Ring() {
 
 export default function Landing() {
   return (
-    <div className="shell">
+    <div className="shell landing">
       <header className="top">
         <Logo />
         <button className="btn dark" onClick={() => go("/explore")}>
