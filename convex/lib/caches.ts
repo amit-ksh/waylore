@@ -17,6 +17,6 @@ export const ideasCache: Cached<{ city: string; query: string }, Idea[]> = new A
 export const locateCache: Cached<{ name: string; city: string; lat: number; lng: number; reach?: number }, { lat: number; lng: number } | null> = new ActionCache(store, { action: internal.external.locate, name: "locate-v3", ttl: TTL.geo });
 export const costsCache: Cached<{ city: string; currency?: string; places: { id: string; name: string; kind: string }[] }, Costs | null> = new ActionCache(store, { action: internal.external.costs, name: "costs-v4", ttl: TTL.answer });
 export const eventsCache: Cached<{ city: string; query: string; start: string; end: string }, Idea[]> = new ActionCache(store, { action: internal.external.events, name: "events-v4", ttl: TTL.web });
-export const photosCache: Cached<{ city: string; lat: number; lng: number; names: string[]; important: string[]; reach?: number }, Wiki[]> = new ActionCache(store, { action: internal.external.photos, name: "photos-v2", ttl: TTL.geo });
+export const photosCache: Cached<{ city: string; lat: number; lng: number; names: string[]; important: string[]; reach?: number }, Wiki[]> = new ActionCache(store, { action: internal.external.photos, name: "photos-v3", ttl: TTL.geo });
 /** Only routes between places. A route from where someone is standing is never stored. */
 export const routeCache: Cached<{ points: { lat: number; lng: number }[]; mode: Travel }, Route | null> = new ActionCache(store, { action: internal.external.route, name: "route-v1", ttl: TTL.geo });

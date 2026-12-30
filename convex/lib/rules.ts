@@ -60,6 +60,10 @@ const LOOKALIKE = /\b(station|constituency|district|regency|province|municipalit
 export const titleFits = (title: string, name: string, city: string, least: number) =>
   nameScore(title, name, city) >= least && (!LOOKALIKE.test(title) || LOOKALIKE.test(name));
 
+/** A museum's article often shows one of its paintings. Only a file named after the museum is taken as a picture of it. */
+export const showsPlace = (file: string, name: string, city = "") =>
+  !/\b(museum|gallery)\b/i.test(name) || telling(name, city).some((w) => words(file).replaceAll(" ", "").includes(w));
+
 // Cities still widely written about under an older name.
 const OLDER_NAME: Record<string, string> = {
   bengaluru: "Bangalore", mumbai: "Bombay", chennai: "Madras", kolkata: "Calcutta", mysuru: "Mysore", kochi: "Cochin", pune: "Poona", varanasi: "Benares",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TTL, answerTtl, closestName, currencyOf, jsonObject, mentions, normalize, pickPlace, plainText, quoteOnPage, sameName, sameSpelling, titleFits, vetAnswer, words } from "../../convex/lib/rules";
+import { TTL, answerTtl, closestName, currencyOf, jsonObject, mentions, normalize, pickPlace, plainText, quoteOnPage, sameName, sameSpelling, showsPlace, titleFits, vetAnswer, words } from "../../convex/lib/rules";
 
 const page = "The glass house was completed in 1889.\nEntry to the garden costs ₹30 for adults.";
 
@@ -138,4 +138,11 @@ describe("what a name means", () => {
 it("does not take the article of a whole region for one place in it", () => {
   expect(titleFits("Tabanan Regency", "Jatiluwih", "Bali", 0)).toBe(false);
   expect(titleFits("Ubud Monkey Forest", "Sacred Monkey Forest Sanctuary", "Bali", 0)).toBe(true);
+});
+
+it("does not show a painting as the picture of its museum", () => {
+  expect(showsPlace("Czesław_Mystkowski_Reclining_nude.jpeg", "Museum Pasifika", "Bali")).toBe(false);
+  expect(showsPlace("AgungRaiMuseum.JPG", "Agung Rai Museum of Art (ARMA)", "Bali")).toBe(true);
+  expect(showsPlace("Bali_Museum.jpg", "Museum Bali", "Bali")).toBe(true);
+  expect(showsPlace("Lurking_tiger.jpg", "Bannerghatta National Park", "Bengaluru")).toBe(true);
 });

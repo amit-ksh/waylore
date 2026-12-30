@@ -1,7 +1,7 @@
 // Thin clients for the three outside services. Only actions call these.
 import { env } from "../_generated/server";
 import { metres } from "./geo";
-import { CITY_REACH, alsoKnownAs, closestName, currencyOf, jsonObject, nameScore, pickPlace, plainText, titleFits, words } from "./rules";
+import { CITY_REACH, alsoKnownAs, closestName, currencyOf, jsonObject, nameScore, pickPlace, plainText, showsPlace, titleFits, words } from "./rules";
 
 /** In automated tests every outside host is replaced by one local stub. */
 export const endpoint = (real: string) => (env.SERVICES_STUB_URL ? `${env.SERVICES_STUB_URL}/${new URL(real).host}${new URL(real).pathname}` : real);
@@ -177,7 +177,7 @@ export async function wikiPhotos(city: string, lat: number, lng: number, names: 
     return at.lat === undefined ? cityNames.some((c) => words(page.title).includes(words(c))) : metres(at, { lat, lng }) < Math.max(45_000, reach * 1.2);
   };
   const accept = (name: string, page: any) => {
-    if (page && !page.missing && isHere(page) && titleFits(page.title, name, city, 0)) found.set(name, { name, photo: viewOf(page), ...position(page) });
+    if (page && !page.missing && isHere(page) && titleFits(page.title, name, city, 0)) found.set(name, { name, photo: showsPlace(String(page.pageimage), name, city) ? viewOf(page) : undefined, ...position(page) });
   };
 
   const wanted = [city, ...names];
