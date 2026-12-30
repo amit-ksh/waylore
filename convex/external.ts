@@ -14,8 +14,8 @@ export const geocode = internalAction({
 });
 
 export const places = internalAction({
-  args: { lat: v.number(), lng: v.number() },
-  handler: async (_ctx, { lat, lng }): Promise<services.Place[]> => services.placesNear(lat, lng),
+  args: { lat: v.number(), lng: v.number(), reach: v.optional(v.number()) },
+  handler: async (_ctx, { lat, lng, reach }): Promise<services.Place[]> => services.placesNear(lat, lng, reach),
 });
 
 export const search = internalAction({
@@ -30,8 +30,8 @@ export const ideas = internalAction({
 });
 
 export const locate = internalAction({
-  args: { name: v.string(), city: v.string(), lat: v.number(), lng: v.number() },
-  handler: async (_ctx, args): Promise<{ lat: number; lng: number } | null> => services.locatePlace(args.name, args.city, args.lat, args.lng),
+  args: { name: v.string(), city: v.string(), lat: v.number(), lng: v.number(), reach: v.optional(v.number()) },
+  handler: async (_ctx, args): Promise<{ lat: number; lng: number } | null> => services.locatePlace(args.name, args.city, args.lat, args.lng, args.reach),
 });
 
 export const route = internalAction({
@@ -45,8 +45,8 @@ export const costs = internalAction({
 });
 
 export const photos = internalAction({
-  args: { city: v.string(), lat: v.number(), lng: v.number(), names: v.array(v.string()), important: v.array(v.string()) },
-  handler: async (_ctx, { city, lat, lng, names, important }): Promise<services.Wiki[]> => services.wikiPhotos(city, lat, lng, names, important),
+  args: { city: v.string(), lat: v.number(), lng: v.number(), names: v.array(v.string()), important: v.array(v.string()), reach: v.optional(v.number()) },
+  handler: async (_ctx, { city, lat, lng, names, important, reach }): Promise<services.Wiki[]> => services.wikiPhotos(city, lat, lng, names, important, reach),
 });
 
 export const events = internalAction({

@@ -1,5 +1,6 @@
 // Builds plans from stored places. Pure code: a model never invents a stop.
 import { byNearest, metres } from "./geo";
+import { CITY_REACH } from "./rules";
 
 export type Stop = {
   externalId: string;
@@ -78,7 +79,7 @@ function intoDays(stops: Stop[], days: number, perDay: number): Stop[][] {
  * costs are per person estimates keyed by externalId. When a limit and costs exist, a day never exceeds
  * the limit, and a place with no estimate is left out rather than assumed free, unless someone picked it.
  */
-export function buildPlans(candidates: Candidate[], wishes: Wishes, days: number, costs?: Record<string, number>): Draft[] {
+export function buildPlans(candidates: Candidate[], wishes: Wishes, days: number, costs?: Record<string, number>, reach = CITY_REACH): Draft[] {
   if (!candidates.length) return [];
   const perDay = wishes.pace === "full" ? 5 : 3;
   const limit = costs ? wishes.lowestLimit : undefined;
@@ -86,9 +87,9 @@ export function buildPlans(candidates: Candidate[], wishes: Wishes, days: number
   const picked = new Set(candidates.filter((c) => c.picked).map((c) => c.stop.externalId));
   const allowed = candidates.filter((c) => limit === undefined || c.picked || (costOf(c.stop) !== undefined && costOf(c.stop)! <= limit));
 
-  // Measured from the middle of the city, so a place far outside does not land in an easy day.
+  // Measured from the middle of the city, so a place far outside does not land in an easy day. Across an island, far is further.
   const centre = centreOf(candidates.map((c) => c.stop));
-  const remote = (s: Stop) => (Number.isFinite(metres(centre, s)) ? Math.max(0, metres(centre, s) - 7000) / 1000 : 0);
+  const remote = (s: Stop) => (Number.isFinite(metres(centre, s)) ? Math.max(0, (metres(centre, s) * CITY_REACH) / reach - 7000) / 1000 : 0);
   const base = (c: Candidate) =>
     (c.picked ? 200 : 0) +
     c.hearts * 10 +

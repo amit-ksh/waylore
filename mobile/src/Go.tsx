@@ -61,7 +61,7 @@ export default function Go({ data, tripId, quest, onEnd }: { data: TripData; tri
   }, [here, origin, strayed]);
   useScene(
     {
-      place: data.city.lat !== undefined && data.city.lng !== undefined ? { key: data.trip.cityKey, lat: data.city.lat, lng: data.city.lng } : target && { key: data.trip.cityKey, ...target },
+      place: data.city.lat !== undefined && data.city.lng !== undefined ? { key: data.trip.cityKey, lat: data.city.lat, lng: data.city.lng, reach: data.city.reach } : target && { key: data.trip.cityKey, ...target },
       pins: target ? [{ id: quest._id, ...target, name: stop.name, kind: stop.kind, photo: stop.photo, taken: true, rank: 1 }] : [],
       selected: quest._id,
       line: reachable ? route?.line : undefined,

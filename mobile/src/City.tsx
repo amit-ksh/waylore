@@ -89,7 +89,7 @@ export default function City({ name }: { name: string }) {
   useBack(openId ? close : snap !== "peek" ? () => setSnap("peek") : null);
   const pins = wanted.flatMap((p, i): Pin[] => (p.lat === undefined || p.lng === undefined ? [] : [{ id: p._id, name: p.name, lat: p.lat, lng: p.lng, kind: p.kind, photo: p.photo, taken: quests.has(p.externalId), done: doneBy(p), rank: (quests.has(p.externalId) ? 500 : 0) + (p.photo ? 200 : 0) + (p.url ? 100 : 0) - i }]));
   const selected = openId ?? focus;
-  useScene({ place: city?.lat !== undefined && city.lng !== undefined ? { key: city.key, lat: city.lat, lng: city.lng } : null, pins, selected, onPick: pick }, [city?.lat, selected, pins.map((p) => `${p.id}${p.taken}${p.done}${Boolean(p.photo)}${p.lat}`).join()]);
+  useScene({ place: city?.lat !== undefined && city.lng !== undefined ? { key: city.key, lat: city.lat, lng: city.lng, reach: city.reach } : null, pins, selected, onPick: pick }, [city?.lat, selected, pins.map((p) => `${p.id}${p.taken}${p.done}${Boolean(p.photo)}${p.lat}`).join()]);
   useGuideSubject(cityKey, title, Boolean(city?.researched), mixed(all.filter((p) => p.url && p.kind === "sight")).map((p) => p.name));
 
   const accept = useMutation({ mutationFn: useConvexMutation(api.trips.accept), onError: (e) => toast({ text: reason(e) }) });

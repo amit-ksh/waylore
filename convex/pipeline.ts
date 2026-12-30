@@ -11,8 +11,9 @@ import { askModel, type City } from "./lib/services";
 /** Gives web ideas a map position, so they can be shown and checked into. Events keep none. */
 async function locate(ctx: ActionCtx, ideas: Idea[], city: City): Promise<(Stop & { fame: number })[]> {
   const out: (Stop & { fame: number })[] = [];
+  const wide = city.reach ? { reach: city.reach } : {};
   for (const idea of ideas) {
-    const point = idea.kind === "event" ? null : await locateCache.fetch(ctx, { name: idea.name, city: city.name, lat: city.lat, lng: city.lng });
+    const point = idea.kind === "event" ? null : await locateCache.fetch(ctx, { name: idea.name, city: city.name, lat: city.lat, lng: city.lng, ...wide });
     out.push({ ...idea, ...(point ?? {}) });
   }
   return out;
@@ -29,12 +30,14 @@ export const loadCity = internalAction({
         await ctx.runMutation(internal.cities.finish, { key, error: "No city found with that name" });
         return;
       }
-      await ctx.runMutation(internal.cities.locate, { key, name: geo.name, country: geo.country, currency: geo.currency, lat: geo.lat, lng: geo.lng });
+      await ctx.runMutation(internal.cities.locate, { key, name: geo.name, country: geo.country, currency: geo.currency, lat: geo.lat, lng: geo.lng, reach: geo.reach });
       // Map places first, so the screen fills before the slower web research.
-      const places = await placesCache.fetch(ctx, { lat: geo.lat, lng: geo.lng });
+      // Left out for a city, so what is already stored for it still counts.
+      const wide = geo.reach ? { reach: geo.reach } : {};
+      const places = await placesCache.fetch(ctx, { lat: geo.lat, lng: geo.lng, ...wide });
       await ctx.runMutation(internal.cities.savePlaces, { cityKey: key, places });
 
-      const photos = { key, city: geo.name, lat: geo.lat, lng: geo.lng };
+      const photos = { key, city: geo.name, lat: geo.lat, lng: geo.lng, ...wide };
       await ctx.scheduler.runAfter(0, internal.pipeline.addPhotos, { ...photos, ideas: false });
 
       // The places are usable on their own, so a failed web search does not fail the city.
@@ -43,7 +46,8 @@ export const loadCity = internalAction({
       const slot = await ctx.runMutation(internal.cities.claimResearch, { key });
       if (slot) {
         try {
-          const query = normalize(`best things to do, food and events in ${geo.name} ${geo.country}`);
+          // Not "events": near a holiday that finds only party adverts, and a trip's dates get their own search.
+          const query = normalize(`best places to visit, things to do and where to eat in ${geo.name} ${geo.country}`);
           const ideas = await ideasCache.fetch(ctx, { city: geo.name, query });
           await ctx.runMutation(internal.cities.savePlaces, { cityKey: key, places: await locate(ctx, ideas, geo) });
         } catch (e) {
@@ -92,17 +96,20 @@ export const answerQuestion = internalAction({
 /** Real photos for the city and its places. Chain cafes would only get company logos, so map food is skipped. */
 export const addPhotos = internalAction({
   // Runs once for the map places, then again for the web ideas, so pictures appear as early as possible.
-  args: { key: v.string(), city: v.string(), lat: v.number(), lng: v.number(), ideas: v.boolean() },
-  handler: async (ctx, { key, city, lat, lng, ideas }) => {
+  args: { key: v.string(), city: v.string(), lat: v.number(), lng: v.number(), ideas: v.boolean(), reach: v.optional(v.number()), tries: v.optional(v.number()) },
+  handler: async (ctx, args) => {
+    const { key, city, lat, lng, ideas, reach, tries = 0 } = args;
     try {
       const data = await ctx.runQuery(api.cities.get, { key });
       const wanted = (data?.places ?? []).filter((p) => !p.photo && p.kind !== "event" && (ideas ? p.url : p.kind !== "food"));
       const names = wanted.map((p) => p.name).sort().slice(0, 60);
       const important = wanted.filter((p) => p.url).map((p) => p.name).sort();
-      const found = await photosCache.fetch(ctx, { city, lat, lng, names, important });
+      const found = await photosCache.fetch(ctx, { city, lat, lng, names, important, ...(reach ? { reach } : {}) });
       await ctx.runMutation(internal.cities.addPhotos, { key, city, found });
     } catch (e) {
-      await report("addPhotos", e);
+      // Wikipedia turns busy callers away for a while. Without another try the city would stay bare for a week.
+      if (tries < 3) await ctx.scheduler.runAfter((tries + 1) * 2 * 60_000, internal.pipeline.addPhotos, { ...args, tries: tries + 1 });
+      else await report("addPhotos", e);
     }
   },
 });

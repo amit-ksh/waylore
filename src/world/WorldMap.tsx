@@ -281,7 +281,7 @@ export default function WorldMap() {
     } else if (picked) {
       to = { center: [picked.lng, picked.lat], zoom: view.getZoom() < 9 ? 15.4 : Math.max(15.4, Math.min(16.4, view.getZoom())), pitch: Math.max(TILT, view.getPitch()), bearing: view.getBearing() || -14 };
     } else {
-      const near = scene.pins.filter((p) => metres(p, place) < 9000 || p.number).sort((a, b) => b.rank - a.rank).slice(0, 12);
+      const near = scene.pins.filter((p) => metres(p, place) < (place.reach ?? 9000) || p.number).sort((a, b) => b.rank - a.rank).slice(0, 12);
       to = near.length ? framing({ width: innerWidth, height: innerHeight }, near, inset, TILT, -14, 15) : { center: [place.lng, place.lat], zoom: 13, pitch: TILT, bearing: -14 };
     }
     if (first) view.jumpTo({ ...to, padding });

@@ -42,15 +42,21 @@ export function mentions(text: string, name: string, city = ""): boolean {
   return (special.length ? special : own.length ? own : [words(name)]).some((w) => hay.includes(` ${w} `));
 }
 
+/** The entry whose name is closest to this one, counting words missing on either side. Equal ones keep their order. */
+export const closestName = <T extends { name?: string }>(found: T[], name: string, city = ""): T | undefined => {
+  const score = (x: T) => nameScore(x.name ?? "", name, city) + nameScore(name, x.name ?? "", city);
+  return found.filter((x) => mentions(x.name ?? "", name, city)).sort((a, b) => score(b) - score(a))[0];
+};
+
 /** "K. R. Market" and "KR Market" are spelt differently but written the same once dots and spaces go. */
 export const sameSpelling = (a: string, b: string) => words(a).replaceAll(" ", "") === words(b).replaceAll(" ", "");
 
 /** Two names for one place: every telling word of the shorter is in the longer. */
 export const sameName = (a: string, b: string, city = "") => nameScore(a, b, city) === 1 || nameScore(b, a, city) === 1;
 
-const LOOKALIKE = /\b(station|constituency|district|election|film|list of|accident|bombing|logo|map|plan of|diagram)\b/i;
+const LOOKALIKE = /\b(station|constituency|district|regency|province|municipality|taluk|election|film|list of|accident|bombing|logo|map|plan of|diagram)\b/i;
 
-/** True when a title is really about the place, and not, say, the metro station named after it. */
+/** True when a title is really about the place, and not, say, the metro station named after it or the whole region it lies in. */
 export const titleFits = (title: string, name: string, city: string, least: number) =>
   nameScore(title, name, city) >= least && (!LOOKALIKE.test(title) || LOOKALIKE.test(name));
 
@@ -69,6 +75,31 @@ const CURRENCY: Record<string, string> = {
   ...Object.fromEntries("at be hr cy ee fi fr de gr ie it lv lt lu mt nl pt sk si es".split(" ").map((c) => [c, "EUR"])),
 };
 export const currencyOf = (countryCode?: string): string | undefined => CURRENCY[(countryCode ?? "").toLowerCase()];
+
+/** How far from its middle a city is searched, in metres. An island or a small state says its own. */
+export const CITY_REACH = 12_000;
+export type Found = { name?: string; city?: string; state?: string; result_type?: string; category?: string; lat: number; lon: number; rank?: { importance?: number } };
+type Hit = { properties: Found; bbox?: number[] };
+
+/**
+ * What a traveller means by a name. "Bali" is the island, not a village in Rajasthan, so an island or a small
+ * state wins when the best town of that name is little known. A place too large to explore from one middle never does.
+ */
+export function pickPlace(typed: string, town?: Hit, anything: Hit[] = []): { at: Found; name: string; reach?: number } | null {
+  const wanted = words(typed.split(",")[0]);
+  const wide = (h?: Hit) => (h && (h.properties.result_type === "state" || (h.properties.result_type === "amenity" && h.properties.category === "populated_place")) ? h : undefined);
+  const reachOf = ({ bbox: b }: Hit) => {
+    if (b?.length !== 4) return Infinity;
+    const across = (b[2] - b[0]) * 111_320 * Math.cos((((b[1] + b[3]) / 2) * Math.PI) / 180);
+    return Math.hypot(across, (b[3] - b[1]) * 110_540) / 2;
+  };
+  const region = [...anything, ...(town ? [town] : [])].find((h) => wide(h) && [h.properties.name, h.properties.state].some((n) => n && [wanted, `${wanted} island`].includes(words(n))) && reachOf(h) < 150_000);
+  if (region && (wide(town) || (town?.properties.rank?.importance ?? 0) < 0.5)) {
+    const { name, state } = region.properties;
+    return { at: region.properties, name: (state && words(state) === wanted ? state : name) ?? typed, reach: Math.round(Math.min(60_000, Math.max(CITY_REACH, reachOf(region)))) };
+  }
+  return town ? { at: town.properties, name: town.properties.city ?? town.properties.name ?? typed } : null;
+}
 
 /** Cache key form, capped in length. Never search inside this: it cuts long text off. */
 export const normalize = (text: string) => words(text).slice(0, 200);

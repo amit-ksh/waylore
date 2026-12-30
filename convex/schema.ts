@@ -42,6 +42,8 @@ export default defineSchema({
     currency: v.optional(v.string()),
     lat: v.optional(v.number()),
     lng: v.optional(v.number()),
+    // Only for an island or a small state: how far around its middle it is explored, in metres.
+    reach: v.optional(v.number()),
   })
     .index("by_key", ["key"])
     .index("by_researched", ["researched"]),

@@ -130,7 +130,7 @@ export const get = query({
     const city = await ctx.db.query("cities").withIndex("by_key", (q) => q.eq("key", trip.cityKey)).unique();
     return {
       trip,
-      city: { name: city?.name ?? trip.cityKey, photo: city?.photo, currency: city?.currency, researched: city?.researched ?? false, lat: city?.lat, lng: city?.lng },
+      city: { name: city?.name ?? trip.cityKey, photo: city?.photo, currency: city?.currency, researched: city?.researched ?? false, lat: city?.lat, lng: city?.lng, reach: city?.reach },
       me: { role: me.role, points: me.points },
       // Budgets are never returned. Others see that someone answered; food needs appear only as one combined list.
       members: members.map((m) => ({

@@ -1,14 +1,15 @@
 // Thin clients for the three outside services. Only actions call these.
 import { env } from "../_generated/server";
 import { metres } from "./geo";
-import { alsoKnownAs, currencyOf, jsonObject, mentions, nameScore, plainText, titleFits, words } from "./rules";
+import { CITY_REACH, alsoKnownAs, closestName, currencyOf, jsonObject, nameScore, pickPlace, plainText, titleFits, words } from "./rules";
 
 /** In automated tests every outside host is replaced by one local stub. */
 export const endpoint = (real: string) => (env.SERVICES_STUB_URL ? `${env.SERVICES_STUB_URL}/${new URL(real).host}${new URL(real).pathname}` : real);
 
 /** A list, not a record: ids can hold accents, which Convex does not allow in field names. */
 export type Costs = { currency: string; costs: { id: string; cost: number }[] };
-export type City = { name: string; country: string; currency?: string; lat: number; lng: number };
+/** reach: only for an island or a state, how far around its middle to look, in metres. */
+export type City = { name: string; country: string; currency?: string; lat: number; lng: number; reach?: number };
 
 export type Page = { url: string; title: string; text: string };
 export type Place = { name: string; kind: "sight" | "food" | "activity"; lat?: number; lng?: number; externalId: string };
@@ -28,11 +29,18 @@ async function json(res: Response, service: string): Promise<any> {
 }
 
 export async function geocodeCity(name: string): Promise<City | null> {
-  const url = new URL(endpoint("https://api.geoapify.com/v1/geocode/search"));
-  url.search = new URLSearchParams({ text: name, type: "city", limit: "1", apiKey: key("GEOAPIFY_API_KEY") }).toString();
-  const p = (await json(await fetch(url), "Geoapify")).features?.[0]?.properties;
-  if (!p) return null;
-  return { name: String(p.city ?? p.name ?? name), country: String(p.country ?? ""), currency: currencyOf(p.country_code), lat: Number(p.lat), lng: Number(p.lon) };
+  const search = async (more: Record<string, string>): Promise<any[]> => {
+    const url = new URL(endpoint("https://api.geoapify.com/v1/geocode/search"));
+    url.search = new URLSearchParams({ text: name, ...more, apiKey: key("GEOAPIFY_API_KEY") }).toString();
+    return (await json(await fetch(url), "Geoapify")).features ?? [];
+  };
+  const [town] = await search({ type: "city", limit: "1" });
+  // Only a name with no well-known town behind it is worth a second look.
+  const known = town?.properties.result_type === "city" && (town.properties.rank?.importance ?? 0) >= 0.5;
+  const hit = pickPlace(name, town, known ? [] : await search({ limit: "3" }));
+  if (!hit) return null;
+  const p = hit.at as any;
+  return { name: hit.name, country: String(p.country ?? ""), currency: currencyOf(p.country_code), lat: Number(p.lat), lng: Number(p.lon), ...(hit.reach ? { reach: hit.reach } : {}) };
 }
 
 export const travel = ["walk", "bicycle", "drive"] as const;
@@ -63,7 +71,7 @@ export async function routeAlong(points: { lat: number; lng: number }[], mode: T
   };
 }
 
-export async function placesNear(lat: number, lng: number): Promise<Place[]> {
+export async function placesNear(lat: number, lng: number, reach?: number): Promise<Place[]> {
   const groups: Array<[Place["kind"], string]> = [
     // Plain "tourism.sights" is mostly statues and memorials, so the kinds worth a visit are named.
     [
@@ -75,11 +83,14 @@ export async function placesNear(lat: number, lng: number): Promise<Place[]> {
   ];
   const out: Place[] = [];
   for (const [kind, categories] of groups) {
+    // Across an island the middle is often empty hills: take its best known sights, then food near where most of them are.
+    const hub = reach && kind === "food" ? busiest(out) : undefined;
+    const bias = hub ?? (reach ? undefined : { lat, lng });
     const url = new URL(endpoint("https://api.geoapify.com/v2/places"));
     url.search = new URLSearchParams({
       categories,
-      filter: `circle:${lng},${lat},12000`,
-      bias: `proximity:${lng},${lat}`,
+      filter: `circle:${lng},${lat},${reach ?? CITY_REACH}`,
+      ...(bias ? { bias: `proximity:${bias.lng},${bias.lat}` } : {}),
       limit: "20",
       apiKey: key("GEOAPIFY_API_KEY"),
     }).toString();
@@ -91,6 +102,13 @@ export async function placesNear(lat: number, lng: number): Promise<Place[]> {
   }
   return out;
 }
+
+/** The place with the most others within 8 km. */
+const busiest = (places: Place[]) => {
+  const near = (p: Place) => places.filter((x) => metres(x, p) < 8000).length;
+  const best = places.reduce<Place | undefined>((a, p) => (!a || near(p) > near(a) ? p : a), undefined);
+  return best?.lat !== undefined && best.lng !== undefined ? { lat: best.lat, lng: best.lng } : undefined;
+};
 
 export async function searchWeb(query: string): Promise<Page[]> {
   const res = await fetch(endpoint("https://api.firecrawl.dev/v2/search"), {
@@ -105,20 +123,18 @@ export async function searchWeb(query: string): Promise<Page[]> {
     .map((r) => ({ url: r.url, title: String(r.title ?? r.url), text: plainText(String(r.markdown ?? r.description ?? "")).slice(0, 12_000) }));
 }
 
-export async function locatePlace(name: string, city: string, lat: number, lng: number) {
+export async function locatePlace(name: string, city: string, lat: number, lng: number, reach = 0) {
   const url = new URL(endpoint("https://api.geoapify.com/v1/geocode/search"));
   url.search = new URLSearchParams({
     text: `${name}, ${city}`,
-    filter: `circle:${lng},${lat},30000`,
+    filter: `circle:${lng},${lat},${Math.max(30_000, reach)}`,
     bias: `proximity:${lng},${lat}`,
     limit: "3",
     apiKey: key("GEOAPIFY_API_KEY"),
   }).toString();
   const features: any[] = (await json(await fetch(url), "Geoapify")).features ?? [];
   // A match for only the city, or for some other place, would put the pin in the wrong spot.
-  const hit = features
-    .map((f) => f.properties)
-    .find((p) => ["amenity", "building", "street"].includes(p.result_type) && mentions(String(p.name ?? ""), name, city));
+  const hit = closestName(features.map((f) => f.properties).filter((p) => ["amenity", "building", "street"].includes(p.result_type)), name, city);
   return hit ? { lat: Number(hit.lat), lng: Number(hit.lon) } : null;
 }
 
@@ -151,14 +167,14 @@ const viewOf = (page: any) =>
  * first by exact article title, sixteen places at a time, then from the articles nearest the centre,
  * and only then by searching, one at a time, for the few in `important` still without a picture.
  */
-export async function wikiPhotos(city: string, lat: number, lng: number, names: string[], important: string[]): Promise<Wiki[]> {
+export async function wikiPhotos(city: string, lat: number, lng: number, names: string[], important: string[], reach = 0): Promise<Wiki[]> {
   const cityNames = [city, ...alsoKnownAs(city)];
   const found = new Map<string, Wiki>();
   const position = (page: any) => ({ lat: page.coordinates?.[0]?.lat as number | undefined, lng: page.coordinates?.[0]?.lon as number | undefined });
   // "Cumulus" the cafe must not get a photo of a cloud: an article counts only if it is in, or names, this city.
   const isHere = (page: any) => {
     const at = position(page);
-    return at.lat === undefined ? cityNames.some((c) => words(page.title).includes(words(c))) : metres(at, { lat, lng }) < 45_000;
+    return at.lat === undefined ? cityNames.some((c) => words(page.title).includes(words(c))) : metres(at, { lat, lng }) < Math.max(45_000, reach * 1.2);
   };
   const accept = (name: string, page: any) => {
     if (page && !page.missing && isHere(page) && titleFits(page.title, name, city, 0)) found.set(name, { name, photo: viewOf(page), ...position(page) });

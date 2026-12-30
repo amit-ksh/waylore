@@ -19,7 +19,7 @@ export type Pin = {
 /** What the one map behind every screen should show. */
 export type Scene = {
   /** null is the whole globe. */
-  place: { key: string; lat: number; lng: number } | null;
+  place: { key: string; lat: number; lng: number; reach?: number } | null;
   pins: Pin[];
   selected?: string;
   onPick?: (id: string) => void;

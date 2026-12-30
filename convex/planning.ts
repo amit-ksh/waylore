@@ -82,6 +82,7 @@ export const inputs = internalQuery({
     return {
       city: city?.name ?? trip.cityKey,
       currency: city?.currency,
+      reach: city?.reach,
       days: tripDays(trip.startDate, trip.endDate),
       candidates,
       wishes: {
@@ -99,7 +100,7 @@ export const build = internalAction({
     try {
       const input = await ctx.runQuery(internal.planning.inputs, { tripId });
       if (!input) return;
-      const { candidates, wishes, days, city, currency } = input;
+      const { candidates, wishes, days, city, currency, reach } = input;
       if (!candidates.length) {
         await ctx.runMutation(internal.planning.save, { tripId, plans: [], error: "No places found yet for this city" });
         return;
@@ -116,11 +117,11 @@ export const build = internalAction({
         await report("estimateCosts", e);
       }
       const costs = estimate ? Object.fromEntries(estimate.costs.map((c) => [c.id, c.cost])) : undefined;
-      let plans = buildPlans(estimate ? shortlist : candidates, wishes, days, costs);
+      let plans = buildPlans(estimate ? shortlist : candidates, wishes, days, costs, reach);
       let note: string | undefined;
       if (!estimate && wishes.lowestLimit !== undefined) note = "Costs could not be estimated, so budgets were not applied.";
       if (!plans.length) {
-        plans = buildPlans(candidates, wishes, days);
+        plans = buildPlans(candidates, wishes, days, undefined, reach);
         note = "Nothing fitted on estimated costs, so budgets were not applied.";
       }
       await ctx.runMutation(internal.planning.save, {

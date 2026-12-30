@@ -40,6 +40,7 @@ export const request = mutation({
       currency: city?.currency,
       lat: city?.lat,
       lng: city?.lng,
+      reach: city?.reach,
       fetchedAt: Date.now(),
     };
     if (city) await ctx.db.replace("cities", city._id, doc);
@@ -96,7 +97,11 @@ export const addPhotos = internalMutation({
     const city = await ctx.db.query("cities").withIndex("by_key", (q) => q.eq("key", key)).unique();
     const cover = byName.get(cityName)?.photo;
     if (city && cover) await ctx.db.patch("cities", city._id, { photo: cover });
-    for (const place of await ctx.db.query("places").withIndex("by_city", (q) => q.eq("cityKey", key)).take(300)) {
+    const places = await ctx.db.query("places").withIndex("by_city", (q) => q.eq("cityKey", key)).take(300);
+    // Some places, islands mostly, have only a map as their picture: show their best known sight instead.
+    const pictured = places.map((p) => ({ fame: p.fame ?? 0, photo: byName.get(p.name)?.photo })).filter((p) => p.photo).sort((a, b) => b.fame - a.fame)[0];
+    if (city && !cover && !city.photo && pictured) await ctx.db.patch("cities", city._id, { photo: pictured.photo });
+    for (const place of places) {
       const match = byName.get(place.name);
       if (!match) continue;
       // For a landmark found on the web, Wikipedia's position beats a name search on the map, and check-ins rely on it.
@@ -125,7 +130,7 @@ export const recent = query({
 
 /** The city's place in the world, saved first so the map can fly there while the rest loads. */
 export const locate = internalMutation({
-  args: { key: v.string(), name: v.string(), country: v.string(), currency: v.optional(v.string()), lat: v.number(), lng: v.number() },
+  args: { key: v.string(), name: v.string(), country: v.string(), currency: v.optional(v.string()), lat: v.number(), lng: v.number(), reach: v.optional(v.number()) },
   handler: async (ctx, { key, ...found }) => {
     const city = await ctx.db.query("cities").withIndex("by_key", (q) => q.eq("key", key)).unique();
     if (city) await ctx.db.patch("cities", city._id, found);

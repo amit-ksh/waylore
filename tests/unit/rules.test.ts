@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TTL, answerTtl, currencyOf, jsonObject, mentions, normalize, plainText, quoteOnPage, sameName, sameSpelling, titleFits, vetAnswer, words } from "../../convex/lib/rules";
+import { TTL, answerTtl, closestName, currencyOf, jsonObject, mentions, normalize, pickPlace, plainText, quoteOnPage, sameName, sameSpelling, titleFits, vetAnswer, words } from "../../convex/lib/rules";
 
 const page = "The glass house was completed in 1889.\nEntry to the garden costs ₹30 for adults.";
 
@@ -90,4 +90,52 @@ describe("real-world text", () => {
     expect(jsonObject('<think>{no}</think>Here you go:\n```json\n{"a":1}\n```')).toEqual({ a: 1 });
     expect(jsonObject("no json here")).toBeNull();
   });
+});
+
+describe("which pin is meant", () => {
+  const named = (...names: string[]) => names.map((name) => ({ name }));
+  it("takes the closest name, not the first that shares a word", () => {
+    expect(closestName(named("Ulu", "Ulu Petanu", "Ulu Cliffhouse"), "Ulu Cliffhouse", "Bali")?.name).toBe("Ulu Cliffhouse");
+    expect(closestName(named("Partial viewpoint on Mount Agung", "Mount Batur"), "Mount Batur", "Bali")?.name).toBe("Mount Batur");
+  });
+  it("finds nothing when no name fits", () => {
+    expect(closestName(named("Jalan Raya", ""), "Tirta Empul", "Bali")).toBeUndefined();
+  });
+});
+
+describe("what a name means", () => {
+  // Shapes and figures as Geoapify returned them.
+  const hit = (name: string, state: string, result_type: string, importance: number | undefined, bbox: number[], category = "administrative") => ({ properties: { name, state, result_type, category, lat: bbox[1], lon: bbox[0], rank: { importance } }, bbox });
+  const village = hit("Bali", "Rajasthan", "city", 0.16, [73.25, 25.15, 73.33, 25.23]);
+  const island = hit("Bali Island", "Bali", "amenity", 0.61, [114.43, -8.85, 115.71, -8.06], "populated_place");
+
+  it("takes the island over a little known village, and looks across it", () => {
+    expect(pickPlace("bali", village, [island])).toMatchObject({ name: "Bali", at: { name: "Bali Island" }, reach: 60_000 });
+    expect(pickPlace("Bali, Indonesia", village, [island])?.name).toBe("Bali");
+  });
+  it("takes a small state over a town elsewhere", () => {
+    const town = hit("Goa", "Camarines Sur", "city", 0.39, [123.45, 13.66, 123.53, 13.74]);
+    expect(pickPlace("goa", town, [hit("Goa", "Goa", "state", undefined, [73.68, 14.75, 74.34, 15.8])])).toMatchObject({ name: "Goa", at: { state: "Goa" }, reach: 60_000 });
+  });
+  it("keeps a well known city, even when a state shares its name", () => {
+    const city = hit("New York", "New York", "city", 0.88, [-74.26, 40.48, -73.7, 40.92]);
+    const found = pickPlace("new york", city, [hit("New York", "New York", "state", undefined, [-79.76, 40.48, -71.79, 45.02])]);
+    expect(found).toMatchObject({ name: "New York", at: { result_type: "city" } });
+    expect(found?.reach).toBeUndefined();
+  });
+  it("never takes a place too large to explore, or one of another name", () => {
+    const town = hit("Georgia Center", "Vermont", "city", 0.4, [-73.23, 44.65, -73.04, 44.8]);
+    expect(pickPlace("georgia", town, [hit("Georgia", "Georgia", "state", undefined, [-85.61, 30.36, -80.75, 35])])?.name).toBe("Georgia Center");
+    expect(pickPlace("nowhere", undefined, [island])).toBeNull();
+    expect(pickPlace("nowhere", undefined, [])).toBeNull();
+  });
+  it("gives a small island only the reach of a city", () => {
+    const santorini = hit("Santorini", "South Aegean", "amenity", 0.58, [25.35, 36.33, 25.49, 36.48], "populated_place");
+    expect(pickPlace("santorini", santorini, [santorini])?.reach).toBe(12_000);
+  });
+});
+
+it("does not take the article of a whole region for one place in it", () => {
+  expect(titleFits("Tabanan Regency", "Jatiluwih", "Bali", 0)).toBe(false);
+  expect(titleFits("Ubud Monkey Forest", "Sacred Monkey Forest Sanctuary", "Bali", 0)).toBe(true);
 });
