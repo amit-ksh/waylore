@@ -1,6 +1,6 @@
 # Waylore
 
-**The map that plays like a game.**
+**The map that plays like a game.** Try it: [kindred-condor-458.convex.site](https://kindred-condor-458.convex.site)
 
 Name any city and Waylore fills the map with side quests: what to see, taste and try. Start one, follow a real route with Pip, check in when you arrive, and level up. When you want a plan, friends join by link, speak their wishes, keep their budgets private and vote.
 
@@ -53,7 +53,7 @@ npx convex run check:services
 
 | Partner | What it does here | Code |
 |---|---|---|
-| Convex | Data, live updates, search queue, cache, daily limits, check-in photos | `convex/` |
+| Convex | Website hosting, data, live updates, search queue, cache, daily limits, check-in photos | `convex/` |
 | Firecrawl | Web search and page text for ideas, events and answers | `convex/lib/services.ts` |
 | AssemblyAI | Spoken wishes and questions | `convex/voice.ts` |
 | WorkOS | Sign-in with AuthKit | `convex/auth.config.ts`, `src/session.tsx` |
@@ -63,7 +63,8 @@ Also used: Fireworks (language model), Geoapify (places and routes), MapLibre wi
 
 ## How it behaves
 
-- **Two cities get web research** (`MAX_SEARCH_CITIES` in `convex/lib/rules.ts`). Other cities show places only.
+- **Two cities get web research** (`MAX_SEARCH_CITIES` in `convex/lib/rules.ts`). Other cities show places only. The live site has Bengaluru and Bali.
+- **An island or a small state counts as a city** when the town of that name is little known: "Bali" is the island, not a village in Rajasthan (`pickPlace` in `convex/lib/rules.ts`).
 - **Nothing is fetched twice** while a stored response is fresh: places for 30 days, searches for 7.
 - **Answers need a quote.** The sentence must be on the page. If the answer has a number or name the sentence lacks, only the sentence is shown. This does not prove the answer follows from the sentence, so both are shown.
 - **Side quests need no plan.** The first one starts a free-roaming adventure, which becomes a trip once it has dates.
@@ -79,10 +80,10 @@ Also used: Fireworks (language model), Geoapify (places and routes), MapLibre wi
 
 ```bash
 npx convex login
-npx convex deploy --cmd "npm run build"
+npm run deploy
 ```
 
-Then host `dist/`. `vercel.json` sends every path to the app. Set the keys on the production deployment too, and leave `SERVICES_STUB_URL` and `ALLOW_GUESTS` unset.
+This puts the backend and the website on Convex, with the `@convex-dev/static-hosting` component serving the site at `https://<deployment>.convex.site`. Set the keys on the production deployment too (`npx convex env set --prod ...`), and leave `SERVICES_STUB_URL` and `ALLOW_GUESTS` unset.
 
 ## Phone app
 

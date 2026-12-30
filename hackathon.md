@@ -3,17 +3,17 @@
 - **Project:** Waylore
 - **Event:** Build Break
 - **What it does:** A map that turns a city into side quests: find things to do, follow a real route, check in and level up. Friends can plan a trip together by voice with private budgets, and a guide quotes its sources.
-- **Live app:** not deployed
+- **Live app:** https://kindred-condor-458.convex.site
 - **Repo:** https://github.com/amit-ksh/waylore
-- **Frontend:** not deployed
-- **Convex deployment:** not deployed
-- **Components:** @convex-dev/action-cache, @convex-dev/rate-limiter, @convex-dev/workpool
+- **Frontend:** Convex static hosting (`@convex-dev/static-hosting`)
+- **Convex deployment:** https://kindred-condor-458.convex.cloud
+- **Components:** @convex-dev/action-cache, @convex-dev/rate-limiter, @convex-dev/static-hosting, @convex-dev/workpool
 - **Partner stack:** convex, workos, firecrawl, assemblyai, sentry
 - **Convex features:** schema, indexes, queries, mutations, actions, internal functions, scheduled functions, file storage, realtime queries, components
 - **Auth:** WorkOS
 - **AI models:** accounts/fireworks/models/glm-5p3-flash (Fireworks, changeable with `FIREWORKS_MODEL`); AssemblyAI assemblyai-stt-3-7 / universal-2 (speech)
 - **Started:** 2026-12-29T11:45:07Z
-- **Last updated:** 2026-12-30T00:09:00Z
+- **Last updated:** 2026-12-30T05:55:00Z
 
 ## Partner evidence
 
@@ -93,9 +93,18 @@ artwork as the website, sign-in through the phone's browser, and a globe drawn
 on the GPU (`mobile/`, `shared/`). Fixed WorkOS sign-in, whose tokens carry the
 environment's main client as issuer (`convex/auth.config.ts`).
 
-### 2026-12-30 - working tree
+### 2026-12-30 - 39d7961
 Tested the phone app from end to end on an emulated Android phone and fixed what
 that found: the microphone was missing from the build, saved trips could not be
 opened offline, and a trip kept on a device stayed visible after its owner's
 session ended (`mobile/app.json`, `mobile/src/City.tsx`, `mobile/src/offline.ts`,
 `src/offline.ts`, `tests/phone/tour.mjs`).
+
+### 2026-12-30 - cc12996
+Put the backend and the website online on Convex, with the static hosting
+component serving the site (`convex/convex.config.ts`). Added Bali as the second
+researched place, which needed islands and small states to be found and searched
+across their whole area (`convex/lib/rules.ts`, `convex/lib/services.ts`). Pins
+now take the closest name instead of the first that shares a word, and photos are
+tried again when Wikipedia is busy (`convex/pipeline.ts`).
+Convex features: components, static hosting, scheduled functions.

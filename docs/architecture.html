@@ -13,7 +13,7 @@
 <h2>The parts</h2>
 <div class="grid">
 <div class="card"><h3>In the browser</h3><p>React and Vite. One MapLibre map stays open behind every screen; screens tell it what to show. TanStack Query manages requests, Motion the movement.</p></div>
-<div class="card"><h3>Convex</h3><p>Data, live updates, photos, a search queue, a shared cache and daily limits. No key ever reaches the browser.</p></div>
+<div class="card"><h3>Convex</h3><p>The website itself, data, live updates, photos, a search queue, a shared cache and daily limits. No key ever reaches the browser.</p></div>
 <div class="card"><h3>Outside services</h3><p>Geoapify for places and routes, Firecrawl for the web, Fireworks for language, AssemblyAI for speech, Wikipedia for photos, WorkOS for sign-in, Sentry for errors.</p></div>
 <div class="card"><h3>Map tiles</h3><p>OpenFreeMap, straight to the browser and without a key, drawn in our own style (<code>src/world/style.ts</code>).</p></div>
 </div>
@@ -22,7 +22,7 @@
 <ol class="flow">
 <li>Convex checks whether the city is stored and fresh. If so, nothing is fetched.</li>
 <li>Otherwise one job is created, in the same transaction as the check, so two visitors cannot start two.</li>
-<li>Geoapify finds the city. Its position is saved first, so the camera can fly there.</li>
+<li>Geoapify finds the city, or the island or small state of that name when no town by that name is well known. Its position is saved first, so the camera can fly there.</li>
 <li>Places near it arrive and become pins, then photos from Wikipedia.</li>
 <li>For the first two cities, Firecrawl searches the web. The model picks out places, each with a sentence copied from the page.</li>
 <li>Code checks every sentence and drops what is not on its page. How many pages mention a place decides its rank.</li>
