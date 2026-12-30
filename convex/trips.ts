@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx } from "./_generated/server";
-import { toStop } from "./lib/planner";
+import { alternatives, daysOf, rearrange, toStop } from "./lib/planner";
 import { searchPool } from "./lib/queue";
 import { guest, requireMember, requireViewer, viewer } from "./lib/viewer";
 
@@ -248,6 +248,56 @@ export const removeQuest = mutation({
     const visited = await ctx.db.query("checkins").withIndex("by_quest_user", (q) => q.eq("questId", args.questId)).first();
     if (visited) throw new Error("Someone has already checked in here");
     await ctx.db.delete("quests", args.questId);
+  },
+});
+
+/** Puts a stop on a day, at a position. A side quest given a day becomes part of the main quest. */
+export const arrange = mutation({
+  args: { guest, tripId: v.id("trips"), questId: v.id("quests"), day: v.number(), at: v.number() },
+  handler: async (ctx, args) => {
+    await requireMember(ctx, args.tripId, args.guest);
+    const trip = (await ctx.db.get("trips", args.tripId))!;
+    const quests = await ctx.db.query("quests").withIndex("by_trip", (q) => q.eq("tripId", args.tripId)).take(80);
+    const quest = quests.find((q) => q._id === args.questId);
+    // Someone else may have removed it a moment ago.
+    if (!quest) return;
+    if (!Number.isInteger(args.day) || !Number.isInteger(args.at) || args.day < 1 || args.day > daysOf(trip.startDate, trip.endDate)) throw new Error("That day is not part of the trip");
+    const main = quests.filter((q) => q.type === "main" || q._id === quest._id).sort((a, b) => a.day - b.day || a.order - b.order);
+    for (const [i, { id, day }] of rearrange(main.map((q) => ({ id: q._id, day: q.day })), quest._id, args.day, args.at).entries()) {
+      const old = main.find((q) => q._id === id)!;
+      if (old.day !== day || old.order !== i + 1 || old.type !== "main") await ctx.db.patch("quests", old._id, { day, order: i + 1, type: "main" });
+    }
+  },
+});
+
+/** Places of the same kind to have instead of a stop. */
+export const similar = query({
+  args: { guest, tripId: v.id("trips"), questId: v.id("quests") },
+  handler: async (ctx, args) => {
+    const user = await viewer(ctx, args.guest);
+    const member = user && (await ctx.db.query("members").withIndex("by_trip_user", (q) => q.eq("tripId", args.tripId).eq("userId", user._id)).unique());
+    const quest = member && (await ctx.db.get("quests", args.questId));
+    if (!quest || quest.tripId !== args.tripId) return [];
+    const trip = (await ctx.db.get("trips", args.tripId))!;
+    const quests = await ctx.db.query("quests").withIndex("by_trip", (q) => q.eq("tripId", args.tripId)).take(80);
+    const places = await ctx.db.query("places").withIndex("by_city", (q) => q.eq("cityKey", trip.cityKey)).take(150);
+    return alternatives(places, quest.stop, new Set(quests.map((q) => q.stop.externalId))).map(({ externalId, name, kind, photo, gap }) => ({ externalId, name, kind, photo, gap }));
+  },
+});
+
+/** Puts another place where a stop was, on the same day and in the same order. */
+export const swap = mutation({
+  args: { guest, tripId: v.id("trips"), questId: v.id("quests"), externalId: v.string() },
+  handler: async (ctx, args) => {
+    await requireMember(ctx, args.tripId, args.guest);
+    const trip = (await ctx.db.get("trips", args.tripId))!;
+    const quests = await ctx.db.query("quests").withIndex("by_trip", (q) => q.eq("tripId", args.tripId)).take(80);
+    if (!quests.some((q) => q._id === args.questId)) return;
+    if (quests.some((q) => q.stop.externalId === args.externalId)) throw new Error("That place is already on the trip");
+    const place = await ctx.db.query("places").withIndex("by_city", (q) => q.eq("cityKey", trip.cityKey).eq("externalId", args.externalId)).first();
+    if (!place) throw new Error("That place is no longer listed");
+    if (await ctx.db.query("checkins").withIndex("by_quest_user", (q) => q.eq("questId", args.questId)).first()) throw new Error("Someone has already checked in here");
+    await ctx.db.patch("quests", args.questId, { stop: toStop(place) });
   },
 });
 

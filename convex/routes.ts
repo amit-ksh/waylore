@@ -34,3 +34,31 @@ export const between = action({
     return args.from ? await routeAlong(points, args.mode) : await routeCache.fetch(ctx, { points, mode: args.mode });
   },
 });
+
+/** Close enough that most people would walk. */
+const STROLL = 1600;
+export type Leg = { mode: "walk" | "drive"; metres: number; seconds: number };
+
+/** One day's stops in order: how to get from each to the next, and the line to draw. One count against the ceiling. */
+export const day = action({
+  args: { guest, stops: v.array(v.object({ lat: v.number(), lng: v.number() })) },
+  handler: async (ctx, args): Promise<{ legs: (Leg | null)[]; line: number[] }> => {
+    const { stops } = args;
+    if (stops.length < 2 || stops.length > 12) return { legs: [], line: [] };
+    await ctx.runMutation(internal.routes.allow, { guest: args.guest });
+    const found = await Promise.all(
+      stops.slice(1).map(async (to, i): Promise<(Leg & { line: number[] }) | null> => {
+        const from = stops[i];
+        const gap = metres(from, to);
+        const best = gap <= STROLL ? "walk" : "drive";
+        if (gap > FURTHEST.drive) return null;
+        for (const mode of best === "walk" ? (["walk", "drive"] as const) : (["drive"] as const)) {
+          const route = await routeCache.fetch(ctx, { points: [from, to], mode });
+          if (route) return { mode, metres: route.metres, seconds: route.seconds, line: route.line };
+        }
+        return null;
+      }),
+    );
+    return { legs: found.map((l) => l && { mode: l.mode, metres: l.metres, seconds: l.seconds }), line: found.flatMap((l) => l?.line ?? []) };
+  },
+});

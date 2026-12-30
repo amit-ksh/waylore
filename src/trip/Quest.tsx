@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useConvexMutation } from "@convex-dev/react-query";
 import { api } from "../../convex/_generated/api";
@@ -12,9 +12,11 @@ import type { TabProps, TripData } from "../Trip";
 import { Icon, Photo, Ring, Says, Tile, Xp, useToast } from "../ui";
 import { useCrew } from "../world/crew";
 import { useHere } from "../world/location";
-import { useRoute } from "../world/route";
+import { useDay } from "../world/route";
 import { useScene } from "../world/scene";
+import Edit from "./Edit";
 import { inOrder, mine, pinsKey, pinsOf, placeOf } from "./scene";
+import { Travel, spots } from "./Travel";
 
 type Stop = TripData["quests"][number];
 
@@ -30,11 +32,10 @@ export default function Quest({ data, tripId, frame, setSnap, pickDates }: TabPr
   const next = quests.find((q) => !mine(q));
   const open = quests.find((q) => q._id === picked);
   const day = (open?.type === "main" ? open : main.find((q) => !mine(q)))?.day ?? main[0]?.day;
-  const today = main.filter((q) => q.day === day && q.stop.lat !== undefined);
   // The day's stops, joined along real streets.
-  const { data: route } = useRoute(today.map((q) => ({ lat: q.stop.lat!, lng: q.stop.lng! })), "walk");
-  const { data: drive } = useRoute(route === null ? today.map((q) => ({ lat: q.stop.lat!, lng: q.stop.lng! })) : [], "drive");
-  const line = (route ?? drive)?.line;
+  const { data: route } = useDay(spots(main.filter((q) => q.day === day).map((q) => q.stop)));
+  const line = route?.line;
+  const [editing, setEditing] = useState(false);
 
   const pick = (id: string) => {
     setPicked(id as Id<"quests">);
@@ -87,11 +88,14 @@ export default function Quest({ data, tripId, frame, setSnap, pickDates }: TabPr
       { peek: 300 },
     );
 
+  if (editing) return frame(<Edit data={data} tripId={tripId} onDone={() => setEditing(false)} />, { key: "edit" });
+
   const number = (q: Stop) => main.indexOf(q) + 1;
-  const list = (items: Stop[]) => (
+  const list = (items: Stop[], leg?: (id: string) => ReactNode) => (
     <ul className="rows questlist">
       {items.map((q) => (
-        <li key={q._id}>
+        <Fragment key={q._id}>
+        <li>
           <button className="open" onClick={() => { pick(q._id); setSnap("peek"); }}>
             {q.type === "main" && <span className={`num ${mine(q) ? "done" : ""}`}>{mine(q) ? <Icon name="check" /> : number(q)}</span>}
             <Tile kind={q.stop.kind} photo={q.stop.photo} />
@@ -99,6 +103,8 @@ export default function Quest({ data, tripId, frame, setSnap, pickDates }: TabPr
             {mine(q) ? q.type === "side" && <span className="num done"><Icon name="check" /></span> : <Xp n={WORTH[q.type].near} />}
           </button>
         </li>
+        {leg?.(q.stop.externalId)}
+        </Fragment>
       ))}
     </ul>
   );
@@ -124,7 +130,8 @@ export default function Quest({ data, tripId, frame, setSnap, pickDates }: TabPr
       )}
       <section className="row" style={{ gap: 16 }}>
         <Ring value={done / quests.length} size={78}><strong style={{ fontSize: 22 }}>{done}</strong></Ring>
-        <div><h2>{done} of {quests.length} done</h2><p className="quiet">{data.me.points} XP on this trip</p></div>
+        <div className="grow"><h2>{done} of {quests.length} done</h2><p className="quiet">{data.me.points} XP on this trip</p></div>
+        {!data.trip.roam && <button className="btn small soft" onClick={() => { setEditing(true); setSnap("full"); }}>Edit days</button>}
       </section>
       {data.members.length > 1 && (
         <section className="card row" style={{ gap: 14 }}>
@@ -133,10 +140,14 @@ export default function Quest({ data, tripId, frame, setSnap, pickDates }: TabPr
         </section>
       )}
       {days.map((d) => (
-        <section key={d}>
-          <div className="section-head"><h2>{dayText(data.trip.startDate, d)}</h2></div>
-          {list(main.filter((q) => q.day === d))}
-        </section>
+        <Travel key={d} stops={main.filter((q) => q.day === d).map((q) => q.stop)} show>
+          {(leg, total) => (
+            <section>
+              <div className="section-head"><h2>{dayText(data.trip.startDate, d)}</h2>{total && <span className="small quiet">{total}</span>}</div>
+              {list(main.filter((q) => q.day === d), leg)}
+            </section>
+          )}
+        </Travel>
       ))}
       {side.length > 0 && (
         <section>

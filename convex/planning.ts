@@ -7,6 +7,7 @@ import { buildPlans, mixed, sideQuests, toStop, tripDays, type Candidate } from 
 import { limits, searchPool } from "./lib/queue";
 import { report } from "./lib/report";
 import { STALE_JOB } from "./lib/rules";
+import { isWet } from "./lib/season";
 import { guest, requireMember } from "./lib/viewer";
 import { stop } from "./schema";
 import { nextOrder } from "./trips";
@@ -78,6 +79,8 @@ export const inputs = internalQuery({
       if (known) known.picked = true;
       else candidates.push({ stop: toStop(q.stop), hearts: 0, picked: true });
     }
+    const when = Number(trip.startDate.slice(5, 7));
+    const month = (await ctx.db.query("seasons").withIndex("by_city", (q) => q.eq("cityKey", trip.cityKey)).unique())?.months?.[when - 1];
     const limitsGiven = prefs.flatMap((p) => (p.dailyLimit ? [p.dailyLimit] : []));
     return {
       city: city?.name ?? trip.cityKey,
@@ -86,6 +89,7 @@ export const inputs = internalQuery({
       days: tripDays(trip.startDate, trip.endDate),
       candidates,
       wishes: {
+        wet: isWet(month, when) ? { month: when, rainDays: month!.rainDays } : undefined,
         interests: [...new Set(prefs.flatMap((p) => p.interests).filter(Boolean))],
         pace: prefs.some((p) => p.pace === "easy") || !prefs.length ? ("easy" as const) : ("full" as const),
         lowestLimit: limitsGiven.length ? Math.min(...limitsGiven) : undefined,

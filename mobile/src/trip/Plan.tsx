@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { ScrollView, useWindowDimensions, View } from "react-native";
 import { useMutation } from "@tanstack/react-query";
 import { useConvexMutation } from "@convex-dev/react-query";
@@ -9,9 +9,10 @@ import { useSession } from "../session";
 import { c, s } from "../theme";
 import type { TabProps, TripData } from "../Trip";
 import { Btn, Err, Face, H2, Icon, Link, Photo, Pill, Quiet, Round, Says, T, Tile, useToast, type Picture } from "../ui";
-import { useRoute } from "../world/route";
+import { useDay } from "../world/route";
 import { useScene, type Pin } from "../world/scene";
 import { inOrder, pinsKey, pinsOf, placeOf } from "./scene";
+import { Travel, spots } from "./Travel";
 import Wishes from "./Wishes";
 
 export default function Plan(props: TabProps) {
@@ -99,14 +100,13 @@ function Vote({ data, tripId, frame, setSnap }: TabProps) {
   // The plan being looked at is drawn on the map.
   const shown = data.plans[Math.min(at, data.plans.length - 1)];
   const pins = (shown?.stops ?? []).flatMap(({ stop }, i): Pin[] => (stop.lat === undefined || stop.lng === undefined ? [] : [{ id: `${shown!._id}${stop.externalId}`, lat: stop.lat, lng: stop.lng, name: stop.name, kind: stop.kind, photo: stop.photo, number: i + 1, rank: 100 - i }]));
-  const first = (shown?.stops ?? []).filter((x) => x.day === shown!.stops[0]?.day && x.stop.lat !== undefined).map((x) => ({ lat: x.stop.lat!, lng: x.stop.lng! }));
-  const { data: route } = useRoute(first, "walk");
+  const { data: route } = useDay(shown ? spots(shown.stops.filter((x) => x.day === shown.stops[0]?.day).map((x) => x.stop)) : null);
   useScene({ place: placeOf(data) ?? (pins[0] ? { key: data.trip.cityKey, lat: pins[0].lat, lng: pins[0].lng } : null), pins, line: route?.line }, [pinsKey(pins), route, data.city.lat]);
   const cardW = Math.min(width * 0.84, 340);
   return frame(
     <View style={{ gap: 16 }}>
       <View style={[s.row, s.apart]}>
-        <View style={s.grow}><H2>{voting ? "Which one?" : "The plan is set"}</H2><Quiet>{!voting ? "Your quest has started." : alone ? "Choose the days that suit you." : `${voted} of ${data.members.length} voted`}</Quiet></View>
+        <View style={s.grow}><H2>{voting ? "Which one?" : "The plan is set"}</H2><Quiet>{!voting ? "Your quest has started. Change any day from the Quest tab." : alone ? "Choose one to start from. You can change any day afterwards." : `${voted} of ${data.members.length} voted`}</Quiet></View>
         {organiser && <Btn small tone="soft" label="Plan again" onPress={() => reopen.mutate({ ...session.auth, tripId })} />}
       </View>
       <Err text={error ? reason(error) : undefined} />
@@ -125,10 +125,14 @@ function Vote({ data, tripId, frame, setSnap }: TabProps) {
               </View>
             )}
             {[...new Set(plan.stops.map((x) => x.day))].map((d) => (
-              <View key={d} style={{ paddingHorizontal: 8, gap: 8 }}>
-                <T w={700} size={14} color={c.ink2}>{dayText(data.trip.startDate, d)}</T>
-                {plan.stops.filter((x) => x.day === d).map(({ stop }) => <View key={stop.externalId} style={s.row}><Tile kind={stop.kind} photo={stop.photo} size={36} /><T w={600} style={s.grow}>{stop.name}</T></View>)}
-              </View>
+              <Travel key={d} indent={16} stops={plan.stops.filter((x) => x.day === d).map((x) => x.stop)} show={plan === shown}>
+                {(leg, total) => (
+                  <View style={{ paddingHorizontal: 8, gap: 6 }}>
+                    <View style={[s.row, s.apart]}><T w={700} size={14} color={c.ink2}>{dayText(data.trip.startDate, d)}</T><Quiet>{total}</Quiet></View>
+                    {plan.stops.filter((x) => x.day === d).map(({ stop }) => <Fragment key={stop.externalId}><View style={s.row}><Tile kind={stop.kind} photo={stop.photo} size={36} /><T w={600} style={s.grow}>{stop.name}</T></View>{leg(stop.externalId)}</Fragment>)}
+                  </View>
+                )}
+              </Travel>
             ))}
             {plan.reasons.length > 0 && <View style={{ paddingHorizontal: 8, gap: 4 }}>{plan.reasons.map((r) => <View key={r} style={[s.row, { gap: 6, alignItems: "flex-start" }]}><Icon name="check" size={17} color={c.ink2} /><Quiet style={s.grow}>{r}</Quiet></View>)}</View>}
           </View>

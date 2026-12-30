@@ -129,6 +129,7 @@ function Dates({ open, onClose, data, tripId }: { open: boolean; onClose: () => 
   const { trip } = data;
   return (
     <DatesSheet
+      city={{ key: trip.cityKey, name: data.city.name }}
       key={trip.startDate + trip.endDate}
       open={open}
       onClose={onClose}

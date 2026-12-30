@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { datesText, isoDay } from "./lib";
+import { nextTime } from "../shared/season";
+import Season from "./Season";
 import { Round, Sheet } from "./ui";
 
 const iso = (y: number, m: number, d: number) => `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
@@ -7,7 +9,7 @@ const iso = (y: number, m: number, d: number) => `${y}-${String(m + 1).padStart(
 const weekdays = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i));
 
 /** Pick a first and last day. The first tap starts a range, the second ends it. */
-export function DatesSheet({ open, onClose, onPick, start = "", end = "", action, busy }: { open: boolean; onClose: () => void; onPick: (start: string, end: string) => void; start?: string; end?: string; action: string; busy?: boolean }) {
+export function DatesSheet({ open, onClose, onPick, start = "", end = "", action, busy, city }: { city?: { key: string; name: string }; open: boolean; onClose: () => void; onPick: (start: string, end: string) => void; start?: string; end?: string; action: string; busy?: boolean }) {
   const today = isoDay();
   const [from, setFrom] = useState(start);
   const [to, setTo] = useState(end);
@@ -27,6 +29,7 @@ export function DatesSheet({ open, onClose, onPick, start = "", end = "", action
 
   return (
     <Sheet open={open} onClose={onClose} title="When are you going?">
+      {city && <Season city={city} month={m + 1} onMonth={(n) => setMonth(nextTime(n))} />}
       <div>
         <div className="row apart" style={{ marginBottom: 8 }}>
           <Round icon="back" label="Previous month" tone="soft" disabled={iso(y, m, 1) <= today} onClick={() => setMonth(new Date(y, m - 1, 1))} />
@@ -57,7 +60,7 @@ export function DatesSheet({ open, onClose, onPick, start = "", end = "", action
           })}
         </div>
       </div>
-      <button className="btn full" disabled={!from || busy} onClick={() => onPick(from, last)}>
+      <button className="btn full stick" disabled={!from || busy} onClick={() => onPick(from, last)}>
         {from ? `${action} · ${datesText(from, last)}` : "Pick your first day"}
       </button>
     </Sheet>

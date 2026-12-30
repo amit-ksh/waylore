@@ -241,7 +241,7 @@ export default function City({ name }: { name: string }) {
         </Panel>
       )}
 
-      <DatesSheet open={planning} onClose={() => setPlanning(false)} action="Plan this trip" busy={create.isPending || redate.isPending} onPick={plan} />
+      <DatesSheet city={city ? { key: city.key, name: city.name } : undefined} open={planning} onClose={() => setPlanning(false)} action="Plan this trip" busy={create.isPending || redate.isPending} onPick={plan} />
       <Sheet open={searching} onClose={() => setSearching(false)} title="Where to next?">
         <CitySearch autoFocus onDone={() => setSearching(false)} />
       </Sheet>

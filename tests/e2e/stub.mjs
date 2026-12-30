@@ -6,6 +6,8 @@ const CITY = { lat: 12.9716, lon: 77.5946 };
 const PALACE = "The City Palace was completed in 1887 and welcomes visitors all week.";
 const GARDEN = "Green Garden is loved for its glass house and quiet morning walks.";
 const DOSA = "Dosa Corner has served crisp dosas to long queues for decades.";
+const CHEAP = "Hotel prices are lowest from June to August, when fewer people visit.";
+const KITES = "The kite festival fills the sky every January.";
 const FAIR = "The Winter Flower Fair returns to the city this January.";
 
 // Real pages open with menus and preamble well before the first place name.
@@ -60,10 +62,19 @@ export function startStub(port = PORT) {
       return send({ query: { pages } });
     }
 
+    if (host === "archive-api.open-meteo.com") {
+      // Three years in which January and July are wet, and the rest is dry.
+      const time = [];
+      for (let t = Date.UTC(2023, 0, 1); t < Date.UTC(2026, 0, 1); t += 86_400_000) time.push(new Date(t).toISOString().slice(0, 10));
+      const wet = (d) => ["01", "07"].includes(d.slice(5, 7)) && Number(d.slice(8)) <= 20;
+      return send({ daily: { time, temperature_2m_max: time.map(() => 29.4), temperature_2m_min: time.map(() => 18.2), precipitation_sum: time.map((d) => (wet(d) ? 8 : 0)) } });
+    }
+
     if (host === "api.firecrawl.dev") {
       const { query } = JSON.parse(raw);
       if (query.includes("flaky")) return send({ error: "down" }, 500);
       const events = query.startsWith("events");
+      if (query.startsWith("best time")) return send({ success: true, data: { web: [{ url: "https://example.org/when", title: "When to go", markdown: `${INTRO}${CHEAP}\n\n${KITES}` }] } });
       return send({ success: true, data: { web: [{ url: events ? "https://example.org/events" : "https://example.org/guide", title: "Guide", markdown: events ? `${INTRO}${FAIR}` : `${INTRO}${PALACE}\n\n${GARDEN}\n\n${DOSA}` }] } });
     }
 
@@ -80,6 +91,15 @@ export function startStub(port = PORT) {
             { name: "Green Garden", kind: "activity", quote: GARDEN, url: page },
             { name: "Dosa Corner", kind: "food", quote: DOSA, url: page },
             { name: "Invented Tower", kind: "sight", quote: "The Invented Tower is the tallest thing in town by far.", url: page },
+          ],
+        });
+      }
+      if (user.startsWith("What do these pages say about the time of year")) {
+        return reply({
+          notes: [
+            { topic: "cheap", months: [6, 7, 8, 9], quote: CHEAP, url: page },
+            { topic: "do", name: "kite festival", months: [1], quote: KITES, url: page },
+            { topic: "pricey", months: [12], quote: "Prices double in December.", url: page },
           ],
         });
       }

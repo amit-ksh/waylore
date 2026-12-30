@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { datesText, isoDay } from "../../shared/play";
+import { nextTime } from "../../shared/season";
+import Season from "./Season";
 import { c, s } from "./theme";
 import { Btn, H2, Round, Sheet, T } from "./ui";
 
@@ -9,7 +11,7 @@ const iso = (y: number, m: number, d: number) => `${y}-${String(m + 1).padStart(
 const weekdays = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(undefined, { weekday: "short" }));
 
 /** Pick a first and last day. The first tap starts a range, the second ends it. */
-export function DatesSheet({ open, onClose, onPick, start = "", end = "", action, busy }: { open: boolean; onClose: () => void; onPick: (start: string, end: string) => void; start?: string; end?: string; action: string; busy?: boolean }) {
+export function DatesSheet({ open, onClose, onPick, start = "", end = "", action, busy, city }: { city?: { key: string; name: string }; open: boolean; onClose: () => void; onPick: (start: string, end: string) => void; start?: string; end?: string; action: string; busy?: boolean }) {
   const today = isoDay();
   const [from, setFrom] = useState(start);
   const [to, setTo] = useState(end);
@@ -29,6 +31,7 @@ export function DatesSheet({ open, onClose, onPick, start = "", end = "", action
   while (cells.length % 7) cells.push(0);
   return (
     <Sheet open={open} onClose={onClose} title="When are you going?" footer={<Btn label={from ? `${action} · ${datesText(from, last)}` : "Pick your first day"} disabled={!from || busy} onPress={() => onPick(from, last)} />}>
+      {city && <Season city={city} month={m + 1} onMonth={(n) => setMonth(nextTime(n))} />}
       <View style={[s.row, s.apart]}>
         <Round icon="back" label="Previous month" disabled={iso(y, m, 1) <= today} onPress={() => setMonth(new Date(y, m - 1, 1))} />
         <H2 size={18}>{month.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</H2>

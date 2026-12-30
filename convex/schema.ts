@@ -18,6 +18,17 @@ export const stop = v.object({
   photo: v.optional(photo),
 });
 
+/** One month of an average year, measured. */
+export const month = v.object({ low: v.number(), high: v.number(), rainDays: v.number() });
+/** Something a page says about a time of year, with the sentence that says it. */
+export const note = v.object({
+  topic: v.union(v.literal("cheap"), v.literal("pricey"), v.literal("quiet"), v.literal("busy"), v.literal("do")),
+  months: v.array(v.number()),
+  name: v.optional(v.string()),
+  quote: v.string(),
+  url: v.string(),
+});
+
 export default defineSchema({
   // bonus: XP from daily challenges, which belong to a person and not to a trip.
   users: defineTable({ key: v.string(), name: v.string(), bonus: v.optional(v.number()) }).index("by_key", ["key"]),
@@ -50,6 +61,9 @@ export default defineSchema({
 
   // dates: for events, each "start/end" window it was found for.
   places: defineTable({ cityKey: v.string(), searchedAt: v.number(), dates: v.optional(v.array(v.string())), fame: v.optional(v.number()), ...stop.fields }).index("by_city", ["cityKey", "externalId"]),
+
+  // A place's year: months from January, and what pages say about them.
+  seasons: defineTable({ cityKey: v.string(), loading: v.boolean(), months: v.optional(v.array(month)), notes: v.array(note), retryAt: v.number() }).index("by_city", ["cityKey"]),
 
   answers: defineTable({
     cityKey: v.string(),

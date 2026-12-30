@@ -23,7 +23,7 @@ import { Btn, Faces, H1, Icon, Logo, Quiet, Round, Says, Segments, Sheet, T, Wai
 import { useScene } from "./world/scene";
 
 export type TripData = NonNullable<FunctionReturnType<typeof api.trips.get>>;
-export type TabProps = { data: TripData; tripId: Id<"trips">; frame: (body: ReactNode, more?: { peek?: number }) => ReactNode; setSnap: (s: Snap) => void; invite: () => void; pickDates: () => void };
+export type TabProps = { data: TripData; tripId: Id<"trips">; frame: (body: ReactNode, more?: { peek?: number; key?: string }) => ReactNode; setSnap: (s: Snap) => void; invite: () => void; pickDates: () => void };
 const open = { plan: "half", quest: "peek", story: "full" } as const;
 const tabs = { plan: Plan, quest: Quest, story: Story };
 type Tab = keyof typeof tabs;
@@ -70,7 +70,7 @@ function Open({ data, tripId, tab, going }: { data: TripData; tripId: Id<"trips"
       snap={snap}
       onSnap={setSnap}
       peek={more.peek ?? 146}
-      scrollKey={current}
+      scrollKey={`${current}${more.key ?? ""}`}
       head={
         <View style={{ gap: 12 }}>
           <View style={s.row}>
@@ -105,7 +105,7 @@ function Dates({ open, onClose, data, tripId }: { open: boolean; onClose: () => 
   const toast = useToast();
   const { trip } = data;
   const save = useMutation({ mutationFn: useConvexMutation(api.trips.setDates), onSuccess: () => { toast({ text: "Dates saved" }); if (trip.roam) go(`/trip/${tripId}?tab=plan`, true); }, onError: (e) => toast({ text: reason(e) }) });
-  return <DatesSheet key={trip.startDate + trip.endDate} open={open} onClose={onClose} start={trip.roam ? "" : trip.startDate} end={trip.roam ? "" : trip.endDate} action="Save" onPick={(startDate, endDate) => { save.mutate({ ...session.auth, tripId, startDate, endDate }); onClose(); }} />;
+  return <DatesSheet city={{ key: trip.cityKey, name: data.city.name }} key={trip.startDate + trip.endDate} open={open} onClose={onClose} start={trip.roam ? "" : trip.startDate} end={trip.roam ? "" : trip.endDate} action="Save" onPick={(startDate, endDate) => { save.mutate({ ...session.auth, tripId, startDate, endDate }); onClose(); }} />;
 }
 function Options({ open, onClose, data, tripId, onDates }: { open: boolean; onClose: () => void; data: TripData; tripId: Id<"trips">; onDates: () => void }) {
   const session = useSession();

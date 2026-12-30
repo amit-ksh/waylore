@@ -85,6 +85,25 @@ describe("city and guide", () => {
     expect((await stats()).counts).toEqual(before);
   });
 
+  it("tells what a year is like, keeping only claims their sentence supports", async () => {
+    const year = async (key: string) => {
+      await db.mutation(api.seasons.request, { cityKey: key });
+      return (await until(() => db.query(api.seasons.get, { cityKey: key }), (s) => s?.loading === false, "seasons"))!;
+    };
+    const found = await year(cityKey);
+    expect(found.months).toHaveLength(12);
+    expect(found.months![0]).toEqual({ low: 18, high: 29, rainDays: 20 });
+    expect(found.months![1].rainDays).toBe(0);
+    // September was the model's own idea, and the December price was on no page.
+    expect(found.notes.map((n) => [n.topic, n.months, n.name])).toEqual([["cheap", [6, 7, 8], undefined], ["do", [1], "kite festival"]]);
+    const before = (await stats()).counts;
+    await year(cityKey);
+    expect((await stats()).counts).toEqual(before);
+    // A place without web research still has its weather.
+    await db.mutation(api.seasons.request, { cityKey: "no such place" });
+    expect(await db.query(api.seasons.get, { cityKey: "no such place" })).toBeNull();
+  });
+
   it("reports a city that does not exist", async () => {
     expect((await loadCity(`nowhere ${run}`)).city.error).toContain("No city found");
   });
@@ -228,6 +247,35 @@ describe("a trip", () => {
     await expect(db.mutation(api.trips.removeQuest, { guest: alice, tripId, questId: quest._id })).rejects.toThrow(/checked in/);
   });
 
+  it("lets anyone on the trip move, add and swap stops, and nobody else", async () => {
+    const main = async () => (await trip(alice))!.quests.filter((q) => q.type === "main").sort((a, b) => a.day - b.day || a.order - b.order);
+    const before = await main();
+    const last = before.at(-1)!;
+    const at = { tripId, questId: last._id };
+    await expect(db.mutation(api.trips.arrange, { guest: eve, ...at, day: 1, at: 0 })).rejects.toThrow(/not on this trip/);
+    await expect(db.mutation(api.trips.arrange, { guest: bob, ...at, day: 9, at: 0 })).rejects.toThrow(/not part of the trip/);
+    await db.mutation(api.trips.arrange, { guest: bob, ...at, day: 1, at: 0 });
+    expect((await main()).map((q) => q._id)).toEqual([last._id, ...before.slice(0, -1).map((q) => q._id)]);
+    expect((await main())[0].day).toBe(1);
+    // A side quest given a day joins the main quest.
+    const side = (await trip(alice))!.quests.find((q) => q.type === "side")!;
+    await db.mutation(api.trips.arrange, { guest: alice, tripId, questId: side._id, day: 2, at: 0 });
+    expect((await main()).find((q) => q._id === side._id)).toMatchObject({ day: 2, type: "main" });
+
+    expect(await db.query(api.trips.similar, { guest: eve, ...at })).toEqual([]);
+    const others = await db.query(api.trips.similar, { guest: bob, ...at });
+    const taken = new Set((await trip(alice))!.quests.map((q) => q.stop.externalId));
+    expect(others.length).toBeGreaterThan(0);
+    expect(others.every((p) => p.kind === last.stop.kind && !taken.has(p.externalId))).toBe(true);
+    await expect(db.mutation(api.trips.swap, { guest: eve, ...at, externalId: others[0].externalId })).rejects.toThrow(/not on this trip/);
+    await expect(db.mutation(api.trips.swap, { guest: bob, ...at, externalId: "made-up" })).rejects.toThrow(/no longer listed/);
+    await expect(db.mutation(api.trips.swap, { guest: bob, ...at, externalId: before[0].stop.externalId })).rejects.toThrow(/already on the trip/);
+    await db.mutation(api.trips.swap, { guest: bob, ...at, externalId: others[0].externalId });
+    expect((await main())[0]).toMatchObject({ _id: last._id, day: 1, stop: { externalId: others[0].externalId } });
+    const visited = (await trip(alice))!.quests.find((q) => q.checkins.length)!;
+    await expect(db.mutation(api.trips.swap, { guest: alice, tripId, questId: visited._id, externalId: others[1].externalId })).rejects.toThrow(/checked in/);
+  });
+
   it("keeps dates fixed while people vote, and lets only the organiser change them", async () => {
     const dates = { tripId, startDate: "2027-01-09", endDate: "2027-01-10" };
     await expect(db.mutation(api.trips.setDates, { guest: bob, ...dates })).rejects.toThrow(/organiser/);
@@ -289,6 +337,18 @@ describe("straight from the map", () => {
     await db.action(api.routes.between, { guest: dana, stops: [from, stop], mode: "walk" });
     await db.action(api.routes.between, { guest: dana, stops: [from, stop], mode: "walk" });
     expect(await calls()).toBe(before + 3);
+  });
+
+  it("joins a day's stops, walking what is close and driving the rest", async () => {
+    const a = { lat: 12.9716, lng: 77.5946 };
+    const near = { lat: 12.9756, lng: 77.5946 };
+    const far = { lat: 13.05, lng: 77.6 };
+    const day = await db.action(api.routes.day, { guest: dana, stops: [a, near, far, { lat: 28.6, lng: 77.2 }] });
+    expect(day.legs.map((l) => l?.mode)).toEqual(["walk", "drive", undefined]);
+    expect(day.legs[0]).toEqual({ mode: "walk", metres: 900, seconds: 660 });
+    expect(day.line.length).toBeGreaterThan(8);
+    expect(await db.action(api.routes.day, { guest: dana, stops: [a] })).toEqual({ legs: [], line: [] });
+    await expect(db.action(api.routes.day, { stops: [a, near] })).rejects.toThrow();
   });
 
   it("gives no route when it is too far, impossible, or nobody is signed in", async () => {

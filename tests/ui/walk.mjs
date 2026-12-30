@@ -132,6 +132,9 @@ try {
   await button(a, "Next month").click();
   await a.locator(".cal button:enabled").nth(8).click();
   await a.locator(".cal button:enabled").nth(9).click();
+  await a.getByRole("heading", { name: new RegExp(`^${CITY} in `) }).waitFor();
+  if (await a.locator(".year button").count() !== 12) problems.add("the year does not show twelve months");
+  await a.getByText("Where this comes from").click();
   await look(a, "08-dates-desktop");
   await button(a, /Plan this trip/).click();
   await a.getByRole("heading", { name: "Crew" }).waitFor();
@@ -210,6 +213,23 @@ try {
   await look(b, "19-reward-phone");
   await button(b, "Open the quest log").click();
   await b.getByText("1 of ").waitFor();
+
+  step("edit the days together");
+  await button(b, "Edit days").click();
+  const stops = () => b.locator(".panel section").first().locator("li h3").allInnerTexts();
+  const had = await stops();
+  await button(b, `Move ${had[0]} later`, true).click();
+  await b.waitForFunction((name) => document.querySelector(".panel section li h3")?.textContent !== name, had[0]);
+  await look(b, "19a-edit-phone");
+  const second = (await stops())[0];
+  await button(b, `Change ${second}`, true).click();
+  await b.getByText("Move to another day").waitFor();
+  await look(b, "19d-change-phone");
+  await button(b, /^Swap for /).first().click();
+  await b.getByRole("status").getByText("Swapped").waitFor();
+  if ((await stops()).includes(second)) problems.add("the swapped place is still there");
+  await button(b, "Done", true).click();
+  await a.locator(".leg").first().waitFor();
 
   step("the crew on the map, only when they choose");
   if (await a.locator(".mate").count()) problems.add("Ben is on the map before sharing");

@@ -4,6 +4,20 @@ import { api } from "../../../convex/_generated/api";
 import type { Mode, Position } from "../../../shared/play";
 import { useSession } from "../session";
 
+/** One day's stops in order: the way from each to the next, and the line to draw. Null stops the asking. */
+export function useDay(stops: (Position | null)[] | null) {
+  const session = useSession();
+  const day = useConvexAction(api.routes.day);
+  const at = (stops ?? []).filter((s) => s !== null).map(({ lat, lng }) => ({ lat, lng }));
+  return useQuery({
+    queryKey: ["day", ...at.map((s) => `${s.lat},${s.lng}`)],
+    queryFn: () => day({ ...session.auth, stops: at }),
+    enabled: session.ready && stops !== null && at.length > 1,
+    staleTime: Infinity,
+    retry: 1,
+  });
+}
+
 /** A route along real streets, from the traveller when `from` is given, or joining the stops when it is not. */
 export function useRoute(stops: Position[], mode: Mode, from?: Position | null) {
   const session = useSession();

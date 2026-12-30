@@ -1,6 +1,7 @@
 // Thin clients for the three outside services. Only actions call these.
 import { env } from "../_generated/server";
 import { metres } from "./geo";
+import { averageYear, type Month } from "./season";
 import { CITY_REACH, alsoKnownAs, closestName, currencyOf, jsonObject, nameScore, pickPlace, plainText, showsPlace, titleFits, words } from "./rules";
 
 /** In automated tests every outside host is replaced by one local stub. */
@@ -109,6 +110,15 @@ const busiest = (places: Place[]) => {
   const best = places.reduce<Place | undefined>((a, p) => (!a || near(p) > near(a) ? p : a), undefined);
   return best?.lat !== undefined && best.lng !== undefined ? { lat: best.lat, lng: best.lng } : undefined;
 };
+
+/** The last three whole years of measured weather, averaged into one. */
+export async function weatherYear(lat: number, lng: number): Promise<Month[] | null> {
+  const last = new Date().getUTCFullYear() - 1;
+  const url = new URL(endpoint("https://archive-api.open-meteo.com/v1/archive"));
+  url.search = new URLSearchParams({ latitude: lat.toFixed(2), longitude: lng.toFixed(2), start_date: `${last - 2}-01-01`, end_date: `${last}-12-31`, daily: "temperature_2m_max,temperature_2m_min,precipitation_sum", timezone: "auto" }).toString();
+  const body = await json(await fetch(url), "Open-Meteo");
+  return body.daily?.time ? averageYear(body.daily) : null;
+}
 
 export async function searchWeb(query: string): Promise<Page[]> {
   const res = await fetch(endpoint("https://api.firecrawl.dev/v2/search"), {

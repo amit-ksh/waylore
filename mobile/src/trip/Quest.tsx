@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { Image } from "expo-image";
 import { useMutation } from "@tanstack/react-query";
@@ -17,9 +17,11 @@ import type { TabProps, TripData } from "../Trip";
 import { Btn, Face, H2, Icon, Link, Photo, Pill, Quiet, Ring, Says, T, Tile, Xp, useToast } from "../ui";
 import { useCrew } from "../world/crew";
 import { useHere } from "../world/location";
-import { useRoute } from "../world/route";
+import { useDay } from "../world/route";
 import { useScene } from "../world/scene";
+import Edit from "./Edit";
 import { inOrder, mine, pinsKey, pinsOf, placeOf } from "./scene";
+import { Travel, spots } from "./Travel";
 
 type Stop = TripData["quests"][number];
 
@@ -29,18 +31,17 @@ export default function Quest({ data, tripId, frame, setSnap, pickDates }: TabPr
   const here = useHere();
   const [picked, setPicked] = useState<Id<"quests">>();
   const [low, setLow] = useState<Snap>("half");
-  useBack(picked ? () => setPicked(undefined) : null);
+  const [editing, setEditing] = useState(false);
+  useBack(picked ? () => setPicked(undefined) : editing ? () => setEditing(false) : null);
   const quests = inOrder(data);
   const main = quests.filter((q) => q.type === "main");
   const side = quests.filter((q) => q.type === "side");
   const next = quests.find((q) => !mine(q));
   const open = quests.find((q) => q._id === picked);
   const day = (open?.type === "main" ? open : main.find((q) => !mine(q)))?.day ?? main[0]?.day;
-  const today = main.filter((q) => q.day === day && q.stop.lat !== undefined).map((q) => ({ lat: q.stop.lat!, lng: q.stop.lng! }));
   // The day's stops, joined along real streets.
-  const { data: route } = useRoute(today, "walk");
-  const { data: drive } = useRoute(route === null ? today : [], "drive");
-  const line = (route ?? drive)?.line;
+  const { data: route } = useDay(spots(main.filter((q) => q.day === day).map((q) => q.stop)));
+  const line = route?.line;
   const pick = (id: string) => {
     setPicked(id as Id<"quests">);
     setLow("half");
@@ -75,13 +76,18 @@ export default function Quest({ data, tripId, frame, setSnap, pickDates }: TabPr
   }
   if (!quests.length) return frame(<View style={{ gap: 14 }}><Says pose="think" text="No quests yet. Pick places on the map, or let me plan your days." /><Btn label="Find side quests" onPress={() => go(`/city/${encodeURIComponent(data.trip.cityKey)}`)} /></View>, { peek: 290 });
 
-  const list = (items: Stop[]) => items.map((q) => (
-    <Pressable key={q._id} accessibilityRole="button" accessibilityLabel={`${q.stop.name}${mine(q) ? ", done" : ""}`} onPress={() => { setSnap("peek"); pick(q._id); }} style={[s.row, { gap: 12, minHeight: 54 }]}>
+  if (editing) return frame(<Edit data={data} tripId={tripId} onDone={() => setEditing(false)} />, { key: "edit" });
+
+  const list = (items: Stop[], leg?: (id: string) => ReactNode) => items.map((q) => (
+    <Fragment key={q._id}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${q.stop.name}${mine(q) ? ", done" : ""}`} onPress={() => { setSnap("peek"); pick(q._id); }} style={[s.row, { gap: 12, minHeight: 54 }]}>
       {q.type === "main" && (mine(q) ? <Done /> : <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: c.well, alignItems: "center", justifyContent: "center" }}><T w={700} size={14}>{main.indexOf(q) + 1}</T></View>)}
       <Tile kind={q.stop.kind} photo={q.stop.photo} />
       <View style={s.grow}><T w={700} numberOfLines={1}>{q.stop.name}</T>{Number.isFinite(gap(q)) ? <Quiet>{away(gap(q))} away</Quiet> : q.checkins.length ? <Quiet>{q.checkins.length} checked in</Quiet> : null}</View>
       {mine(q) ? q.type === "side" && <Done /> : <Xp n={WORTH[q.type].near} />}
     </Pressable>
+    {leg?.(q.stop.externalId)}
+    </Fragment>
   ));
   const days = [...new Set(main.map((q) => q.day))];
   return frame(
@@ -93,14 +99,18 @@ export default function Quest({ data, tripId, frame, setSnap, pickDates }: TabPr
           <Btn small label="Go" onPress={() => start(next)} style={{ marginRight: 4 }} />
         </View>
       ) : <Says pose="cheer" text={data.trip.roam ? "All caught up! Shall we find another?" : "Every quest done. What a trip!"}><Link label={data.trip.roam ? "Back to the map" : "See your story"} onPress={() => (data.trip.roam ? go(`/city/${encodeURIComponent(data.trip.cityKey)}`) : (setSnap("full"), go(`/trip/${tripId}?tab=story`, true)))} /></Says>}
-      <View style={[s.row, { gap: 16 }]}><Ring value={done / quests.length} size={74}><T w={700} size={22} allowFontScaling={false}>{done}</T></Ring><View><H2>{done} of {quests.length} done</H2><Quiet size={15}>{data.me.points} XP on this trip</Quiet></View></View>
+      <View style={[s.row, { gap: 16 }]}><Ring value={done / quests.length} size={74}><T w={700} size={22} allowFontScaling={false}>{done}</T></Ring><View style={s.grow}><H2>{done} of {quests.length} done</H2><Quiet size={15}>{data.me.points} XP on this trip</Quiet></View>{!data.trip.roam && <Btn small tone="soft" label="Edit days" onPress={() => { setEditing(true); setSnap("full"); }} />}</View>
       {data.members.length > 1 && (
         <View style={[s.card, s.row, { gap: 12 }]}>
           <View style={s.grow}><T w={700}>{crew.on ? "Your crew can see you" : "Show your crew where you are"}</T><Quiet>{crew.others.length ? `${crew.others.map((x) => x.name).join(", ")} ${crew.others.length === 1 ? "is" : "are"} on the map. ` : ""}{crew.on ? "It ends by itself within 2 hours." : "Only this trip, for up to 2 hours."}</Quiet></View>
           <Btn small tone={crew.on ? "white" : "dark"} label={crew.on ? "Stop" : "Share"} onPress={crew.on ? crew.stop : crew.start} />
         </View>
       )}
-      {days.map((d) => <View key={d} style={{ gap: 10 }}><H2>{dayText(data.trip.startDate, d)}</H2>{list(main.filter((q) => q.day === d))}</View>)}
+      {days.map((d) => (
+        <Travel key={d} indent={14} stops={main.filter((q) => q.day === d).map((q) => q.stop)} show>
+          {(leg, total) => <View style={{ gap: 8 }}><View style={[s.row, s.apart]}><H2>{dayText(data.trip.startDate, d)}</H2><Quiet>{total}</Quiet></View>{list(main.filter((q) => q.day === d), leg)}</View>}
+        </Travel>
+      ))}
       {side.length > 0 && <View style={{ gap: 10 }}><View style={[s.row, s.apart]}><H2>Side quests</H2><Quiet>Take them or skip them</Quiet></View>{list(side)}</View>}
       {data.trip.roam && data.me.role === "organiser" && <Btn tone="soft" icon="trips" label="Turn this into a planned trip" onPress={pickDates} />}
     </View>,

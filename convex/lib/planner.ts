@@ -17,13 +17,55 @@ export const toStop = ({ externalId, name, kind, lat, lng, quote, url, photo }: 
 
 /** picked: someone put this place on the trip by hand, so every plan must include it. */
 export type Candidate = { stop: Stop; hearts: number; picked?: boolean; fame?: number };
-export type Wishes = { interests: string[]; pace: "easy" | "full"; lowestLimit?: number };
+/** wet: rain on most days of the trip's month, which makes a roof worth something. */
+export type Wishes = { interests: string[]; pace: "easy" | "full"; lowestLimit?: number; wet?: { rainDays: number; month: number } };
 export type Draft = { title: string; stops: { day: number; stop: Stop }[]; estCost?: number; reasons: string[] };
 
 export function tripDays(start: string, end: string): number {
   const days = Math.round((Date.parse(end) - Date.parse(start)) / 86_400_000) + 1;
   return Number.isFinite(days) ? Math.min(5, Math.max(1, days)) : 1;
 }
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/** How many days a trip has, for moving stops between them. Plans themselves cover five at most. */
+export function daysOf(start: string, end: string): number {
+  const days = Math.round((Date.parse(end) - Date.parse(start)) / 86_400_000) + 1;
+  return Number.isFinite(days) ? Math.min(30, Math.max(1, days)) : 1;
+}
+
+/** The main stops in their new order after one is put on a day at a position. Days are renumbered from what results. */
+export function rearrange<T extends { id: string; day: number }>(stops: T[], id: string, day: number, at: number): { id: string; day: number }[] {
+  const rest = stops.filter((s) => s.id !== id).map(({ id, day }) => ({ id, day }));
+  const before = rest.filter((s) => s.day < day);
+  const same = rest.filter((s) => s.day === day);
+  same.splice(Math.max(0, Math.min(same.length, at)), 0, { id, day });
+  return [...before, ...same, ...rest.filter((s) => s.day > day)];
+}
+
+/** Where a stop goes when nudged earlier or later: past the end of a day it joins the next one. Null at either end of the trip. */
+export function nudge(stops: { id: string; day: number }[], id: string, by: -1 | 1, days: number): { day: number; at: number } | null {
+  const me = stops.find((s) => s.id === id)!;
+  const same = stops.filter((s) => s.day === me.day);
+  const i = same.indexOf(me) + by;
+  if (i >= 0 && i < same.length) return { day: me.day, at: i };
+  const day = me.day + by;
+  if (day < 1 || day > days) return null;
+  return { day, at: by < 0 ? stops.filter((s) => s.day === day).length : 0 };
+}
+
+/** Other places of the same kind to have instead: near the stop it replaces, and better known ones first. */
+export function alternatives<T extends Stop & { fame?: number }>(places: T[], stop: Stop, taken: Set<string>): (T & { gap?: number })[] {
+  return places
+    .filter((p) => p.kind === stop.kind && !taken.has(p.externalId))
+    .map((p) => {
+      const m = metres(p, stop);
+      return { ...p, gap: Number.isFinite(m) ? Math.round(m) : undefined };
+    })
+    .sort((a, b) => worth(b) - worth(a) || a.name.localeCompare(b.name))
+    .slice(0, 6);
+}
+const worth = (p: { url?: string; fame?: number; photo?: unknown; gap?: number }) => (p.url ? 6 : 0) + Math.min(5, p.fame ?? 0) * 2 + (p.photo ? 4 : 0) - (p.gap === undefined ? 8 : p.gap / 1500);
 
 const words = (s: string) => s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2);
 const stem = (w: string) => w.replace(/(?<=..)(ies|s)$/, (end) => (end === "ies" ? "y" : ""));
@@ -40,6 +82,12 @@ const MEANS: Record<string, string[]> = {
   coffee: ["coffee", "cafe"],
   architecture: ["palace", "architecture", "building", "cathedral", "temple"],
 };
+
+const UNDER_ROOF = /\b(museum|gallery|aquarium|mall|theatre|theater|cinema|planetarium|palace|spa|cooking class|science cent(er|re))\b/i;
+const OPEN_AIR = /\b(beach|trek\w*|hik\w*|walk|waterfalls?|falls|terraces?|viewpoint|point|hill|mount|mountain|park|garden|gardens|lake|safari|zoo)\b/i;
+export const underRoof = (s: Stop) => s.kind !== "food" && UNDER_ROOF.test(s.name);
+/** In a rainy month a roof counts for something and the open air a little against. The best known places still win. */
+const shelter = (s: Stop) => (underRoof(s) ? 7 : s.kind !== "food" && OPEN_AIR.test(s.name) ? -4 : 0);
 
 /** Which interests a place answers, going by its name, kind and quote. */
 export function matches(stop: Stop, interests: string[]): string[] {
@@ -98,7 +146,8 @@ export function buildPlans(candidates: Candidate[], wishes: Wishes, days: number
     (c.stop.photo ? 4 : 0) +
     // A wish counts for more at a place people write about than at a name on the map.
     matches(c.stop, wishes.interests).length * (c.stop.url ? 6 : 3) +
-    (c.stop.lat === undefined ? -2 : 0) -
+    (c.stop.lat === undefined ? -2 : 0) +
+    (wishes.wet ? shelter(c.stop) : 0) -
     remote(c.stop);
 
   // The third plan steers away from what the first two already offer.
@@ -154,6 +203,7 @@ export function buildPlans(candidates: Candidate[], wishes: Wishes, days: number
 
     const liked = [...new Set(stops.flatMap((s) => matches(s.stop, wishes.interests)))];
     const hearted = stops.filter((s) => candidates.some((c) => c.hearts > 0 && c.stop.externalId === s.stop.externalId)).length;
+    const dry = wishes.wet ? stops.filter((s) => underRoof(s.stop)).length : 0;
     const own = stops.filter((s) => picked.has(s.stop.externalId)).length;
     const priced = costs && stops.every((s) => costOf(s.stop) !== undefined);
     plans.push({
@@ -163,6 +213,7 @@ export function buildPlans(candidates: Candidate[], wishes: Wishes, days: number
       reasons: [
         ...(own ? [own === 1 ? "Includes the place you picked" : `Includes all ${own} places you picked`] : []),
         ...(hearted ? [`${hearted} ${hearted === 1 ? "stop" : "stops"} your crew hearted`] : []),
+        ...(wishes.wet && dry ? [`${dry} indoor ${dry === 1 ? "stop" : "stops"}, as ${MONTHS[wishes.wet.month - 1]} has rain on about ${wishes.wet.rainDays} days`] : []),
         ...(liked.length ? [`Matches ${liked.slice(0, 3).join(", ")}`] : []),
         ...(limit !== undefined && priced && dearest <= limit ? ["Within every private limit, on AI cost estimates"] : []),
       ],
