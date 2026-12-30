@@ -28,6 +28,14 @@
 <li>Code checks every sentence and drops what is not on its page. How many pages mention a place decides its rank.</li>
 </ol>
 
+<h2>Someone picks dates</h2>
+<ol class="flow">
+<li>Three years of measured weather (Open-Meteo) become one average year, and show first.</li>
+<li>For a researched place, one web search finds pages on when to go. The model points at sentences about prices, crowds and things particular to a month.</li>
+<li>Code keeps a claim only if its sentence is on the page, uses such a word itself, and names the months. The months come from the sentence, not from the model.</li>
+<li>The result is stored for 30 days. If the trip's month is rainy, the planner gives indoor places more weight.</li>
+</ol>
+
 <h2>Someone starts a quest</h2>
 <ol class="flow">
 <li>The place joins their newest trip in that city, or starts a free-roaming adventure.</li>

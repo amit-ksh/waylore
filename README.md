@@ -59,7 +59,7 @@ npx convex run check:services
 | WorkOS | Sign-in with AuthKit | `convex/auth.config.ts`, `src/session.tsx` |
 | Sentry | Browser errors and failed background jobs | `src/errors.tsx`, `convex/lib/report.ts` |
 
-Also used: Fireworks (language model), Geoapify (places and routes), MapLibre with OpenFreeMap tiles, Wikipedia (photos), TanStack Query, Motion.
+Also used: Fireworks (language model), Geoapify (places and routes), MapLibre with OpenFreeMap tiles, Wikipedia (photos), Open-Meteo (weather records), TanStack Query, Motion.
 
 ## How it behaves
 
@@ -73,7 +73,10 @@ Also used: Fireworks (language model), Geoapify (places and routes), MapLibre wi
 - **Offline:** save a city and its map, places, photos and your quests open without a signal. Check-ins made offline are sent later. New quests, routes and Pip's answers need a connection.
 - **Pip's voice** is the device's own, so nothing is sent anywhere.
 - **Budgets are private.** No query returns another member's limit. Plan prices are AI estimates and can hint at the lowest limit.
-- **Plans are built by code** from stored places; the model never adds a stop.
+- **When to go:** picking dates shows each month's usual weather, averaged from three years of measurements, and whether it is cheaper, pricier, quiet or busy. Each of those claims keeps the sentence it came from, and code reads the months out of that sentence (`convex/lib/season.ts`). They are not live fares.
+- **Plans are built by code** from stored places; the model never adds a stop. In a month with rain on most days they lean towards places with a roof, and say so.
+- **Every day can be edited** by anyone on the trip: earlier, later, another day, or something similar nearby instead.
+- **Between stops** the app says how long it takes: on foot up to about 1.6 km, by car beyond. Driving times leave out traffic.
 - **Check-ins** within 150 m count as being there (100 XP, 40 for a side quest); further away they count as visited (30 and 10). Location can be faked.
 
 ## Deploy
@@ -126,4 +129,4 @@ Pip and the toys are modelled in code. `node art/render.mjs` draws them into `pu
 
 The plan, design system, architecture and landing notes are in [`docs/`](docs/). Open them in a browser after `npm install`.
 
-Map: OpenFreeMap © OpenMapTiles, data © OpenStreetMap contributors. Places and routes powered by Geoapify. Photos from Wikimedia Commons, each linked to its credit. Typeface: Gabarito.
+Map: OpenFreeMap © OpenMapTiles, data © OpenStreetMap contributors. Places and routes powered by Geoapify. Weather data by Open-Meteo.com. Photos from Wikimedia Commons, each linked to its credit. Typeface: Gabarito.

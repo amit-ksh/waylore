@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** accounts/fireworks/models/glm-5p3-flash (Fireworks, changeable with `FIREWORKS_MODEL`); AssemblyAI assemblyai-stt-3-7 / universal-2 (speech)
 - **Started:** 2026-12-29T11:45:07Z
-- **Last updated:** 2026-12-30T05:55:00Z
+- **Last updated:** 2026-12-30T06:49:20Z
 
 ## Partner evidence
 
@@ -108,3 +108,12 @@ across their whole area (`convex/lib/rules.ts`, `convex/lib/services.ts`). Pins
 now take the closest name instead of the first that shares a word, and photos are
 tried again when Wikipedia is busy (`convex/pipeline.ts`).
 Convex features: components, static hosting, scheduled functions.
+
+### 2026-12-30 - 49c3441
+Picking dates now says what a month is like: measured weather, and cheaper, pricier,
+quiet or busy, each with its sentence found through Firecrawl and checked by code
+(`convex/seasons.ts`, `convex/lib/season.ts`). Plans lean indoors in rainy months.
+Anyone on a trip can move, reorder and swap stops, seen live by the others
+(`convex/trips.ts`, `src/trip/Edit.tsx`), and each day shows the travel between
+its stops (`convex/routes.ts`). Both on the website and in the phone app.
+Convex features: actions, realtime queries, components.
