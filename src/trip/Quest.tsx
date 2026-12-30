@@ -88,7 +88,7 @@ export default function Quest({ data, tripId, frame, setSnap, pickDates }: TabPr
       { peek: 300 },
     );
 
-  if (editing) return frame(<Edit data={data} tripId={tripId} onDone={() => setEditing(false)} />, { key: "edit" });
+  if (editing) return frame(<Edit data={data} tripId={tripId} onDone={() => { setEditing(false); setSnap("half"); }} />, { key: "edit" });
 
   const number = (q: Stop) => main.indexOf(q) + 1;
   const list = (items: Stop[], leg?: (id: string) => ReactNode) => (

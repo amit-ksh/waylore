@@ -76,7 +76,7 @@ export default function Quest({ data, tripId, frame, setSnap, pickDates }: TabPr
   }
   if (!quests.length) return frame(<View style={{ gap: 14 }}><Says pose="think" text="No quests yet. Pick places on the map, or let me plan your days." /><Btn label="Find side quests" onPress={() => go(`/city/${encodeURIComponent(data.trip.cityKey)}`)} /></View>, { peek: 290 });
 
-  if (editing) return frame(<Edit data={data} tripId={tripId} onDone={() => setEditing(false)} />, { key: "edit" });
+  if (editing) return frame(<Edit data={data} tripId={tripId} onDone={() => { setEditing(false); setSnap("half"); }} />, { key: "edit" });
 
   const list = (items: Stop[], leg?: (id: string) => ReactNode) => items.map((q) => (
     <Fragment key={q._id}>

@@ -233,7 +233,6 @@ try {
 
   step("the crew on the map, only when they choose");
   if (await a.locator(".mate").count()) problems.add("Ben is on the map before sharing");
-  await button(b, "Show more").click();
   await button(b, "Share", true).click();
   await b.getByRole("heading", { name: "Your crew can see you" }).waitFor();
   await a.locator('.mate[aria-label="Ben is here"]').waitFor({ state: "attached" });
