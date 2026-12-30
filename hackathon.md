@@ -4,7 +4,7 @@
 - **Event:** Build Break
 - **What it does:** A map that turns a city into side quests: find things to do, follow a real route, check in and level up. Friends can plan a trip together by voice with private budgets, and a guide quotes its sources.
 - **Live app:** not deployed
-- **Repo:** none
+- **Repo:** https://github.com/amit-ksh/waylore
 - **Frontend:** not deployed
 - **Convex deployment:** not deployed
 - **Components:** @convex-dev/action-cache, @convex-dev/rate-limiter, @convex-dev/workpool
