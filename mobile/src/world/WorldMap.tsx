@@ -110,7 +110,7 @@ export default function WorldMap() {
     } else {
       const picked = selected ? pins.find((p) => p.id === selected) : undefined;
       const near = pins.filter((p) => metres(p, place) < (place.reach ?? 9000) || p.number).sort((a, b) => b.rank - a.rank).slice(0, 12);
-      to = picked ? { center: [picked.lng, picked.lat], zoom: 15.5, pitch: TILT, bearing: -14 } : near.length ? framing(screen, near, room, TILT, -14, 15) : { center: [place.lng, place.lat], zoom: 13, pitch: TILT, bearing: -14 };
+      to = picked ? { center: [picked.lng, picked.lat], zoom: 15.5, pitch: TILT, bearing: -14 } : near.length ? framing(screen, near, room, TILT, -14, 15) : { center: [place.lng, place.lat], zoom: place.reach ? 13 - Math.log2(place.reach / 5000) : 13, pitch: TILT, bearing: -14 };
     }
     if (arriving) cam.jumpTo({ ...to, zoom: to.zoom - (calm ? 0 : 1.6), padding });
     if (arriving && calm) return;
