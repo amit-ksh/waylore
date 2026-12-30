@@ -76,7 +76,7 @@ Also used: Fireworks (language model), Geoapify (places and routes), MapLibre wi
 - **When to go:** picking dates shows each month's usual weather, averaged from three years of measurements, and whether it is cheaper, pricier, quiet or busy. Each of those claims keeps the sentence it came from, and code reads the months out of that sentence (`convex/lib/season.ts`). They are not live fares.
 - **Plans are built by code** from stored places; the model never adds a stop. In a month with rain on most days they lean towards places with a roof, and say so.
 - **Every day can be edited** by anyone on the trip: earlier, later, another day, or something similar nearby instead.
-- **Between stops** the app says how long it takes: on foot up to about 1.6 km, by car beyond. Driving times leave out traffic.
+- **Between stops** the app says how long it takes: on foot up to about 1.6 km, by car beyond. Driving times are rough: map services assume empty roads, so a town speed is the least it allows.
 - **Check-ins** within 150 m count as being there (100 XP, 40 for a side quest); further away they count as visited (30 and 10). Location can be faked.
 
 ## Deploy

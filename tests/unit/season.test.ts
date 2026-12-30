@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { alternatives, buildPlans, daysOf, nudge, rearrange, type Candidate, type Stop } from "../../convex/lib/planner";
+import { drivingTime } from "../../convex/lib/geo";
 import { averageYear, isWet, monthsIn, vetNotes } from "../../convex/lib/season";
 
 describe("months in a sentence", () => {
@@ -103,4 +104,11 @@ describe("editing days", () => {
     expect(list.map((p) => p.name)).toEqual(["Known", "Near", "Far"]);
     expect(list[1].gap).toBe(0);
   });
+});
+
+it("does not promise a drive through town at motorway speed", () => {
+  expect(drivingTime(2500, 120)).toBe(357);
+  expect(drivingTime(34_000, 1500)).toBe(3429);
+  // A slower figure from the map service stands.
+  expect(drivingTime(2500, 900)).toBe(900);
 });

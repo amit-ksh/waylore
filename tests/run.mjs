@@ -15,8 +15,23 @@ const start = (args, env = {}) => { const p = spawn(node, args, { stdio: "ignore
 let failed = false;
 let ready = false;
 try {
-  try { await fetch("http://127.0.0.1:3210/version"); } catch { start([convexBin, "dev"], { CONVEX_AGENT_MODE: "anonymous" }); }
+  // The backend answers before this version's functions are in it, so wait until it says they are.
+  let installed = Promise.resolve();
+  try { await fetch("http://127.0.0.1:3210/version"); } catch {
+    const dev = spawn(node, [convexBin, "dev"], { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, CONVEX_AGENT_MODE: "anonymous" } });
+    running.push(dev);
+    installed = new Promise((done, fail) => {
+      let said = "";
+      const hear = (chunk) => { if ((said += chunk).includes("functions ready")) done(); };
+      dev.stdout.on("data", hear);
+      dev.stderr.on("data", hear);
+      dev.on("exit", () => fail(new Error(`the backend stopped: ${said.slice(-400)}`)));
+      setTimeout(() => fail(new Error(`the backend was not ready in two minutes: ${said.slice(-400)}`)), 120_000).unref();
+    });
+    installed.catch(() => {});
+  }
   await up("http://127.0.0.1:3210/version");
+  await installed;
   const stub = await startStub();
   const had = convex("env", "list");
   convex("env", "set", "SERVICES_STUB_URL", "http://127.0.0.1:4599");

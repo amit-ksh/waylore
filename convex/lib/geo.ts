@@ -13,6 +13,12 @@ export function metres(a: Point, b: Point): number {
   return 2 * 6_371_000 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
+/**
+ * Map services time a drive on empty roads: 2.5 km through a town came back as 2 minutes. This never goes
+ * below 25 km/h for the first 10 km and 43 km/h after that. Still a rough figure, so it is shown as "about".
+ */
+export const drivingTime = (metres: number, seconds: number) => Math.round(Math.max(seconds, Math.min(metres, 10_000) / 7 + Math.max(0, metres - 10_000) / 12));
+
 /** Visits each point's nearest unvisited neighbour, starting from the first. */
 export function byNearest<T extends Point>(points: T[]): T[] {
   const left = points.slice(1);

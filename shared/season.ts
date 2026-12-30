@@ -43,8 +43,8 @@ const spent = (seconds: number) => {
   return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`;
 };
 export type Leg = { mode: "walk" | "drive"; metres: number; seconds: number };
-export const legText = (l: Leg) => `${spent(l.seconds)} ${l.mode === "walk" ? "walk" : "drive"}`;
+export const legText = (l: Leg) => (l.mode === "walk" ? `${spent(l.seconds)} walk` : `About ${spent(l.seconds)} drive`);
 export const travelText = (legs: (Leg | null)[]) => {
   const known = legs.filter((l) => l !== null);
-  return known.length ? `${spent(known.reduce((n, l) => n + l.seconds, 0))} of travel` : "";
+  return known.length ? `About ${spent(known.reduce((n, l) => n + l.seconds, 0))} of travel` : "";
 };

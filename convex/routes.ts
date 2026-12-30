@@ -3,7 +3,7 @@ import { internal } from "./_generated/api";
 import { action, internalMutation } from "./_generated/server";
 import { mode } from "./external";
 import { routeCache } from "./lib/caches";
-import { metres } from "./lib/geo";
+import { drivingTime, metres } from "./lib/geo";
 import { limits } from "./lib/queue";
 import { routeAlong, type Route } from "./lib/services";
 import { guest, requireViewer } from "./lib/viewer";
@@ -54,7 +54,7 @@ export const day = action({
         if (gap > FURTHEST.drive) return null;
         for (const mode of best === "walk" ? (["walk", "drive"] as const) : (["drive"] as const)) {
           const route = await routeCache.fetch(ctx, { points: [from, to], mode });
-          if (route) return { mode, metres: route.metres, seconds: route.seconds, line: route.line };
+          if (route) return { mode, metres: route.metres, seconds: mode === "drive" ? drivingTime(route.metres, route.seconds) : route.seconds, line: route.line };
         }
         return null;
       }),
