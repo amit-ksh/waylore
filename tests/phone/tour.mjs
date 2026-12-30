@@ -1,4 +1,4 @@
-// Plays the app on a real phone, one part at a time: node tests/phone/tour.mjs explore | play | plan | pip | me | friends | offline
+// Plays the app on a real phone, one part at a time: node tests/phone/tour.mjs explore | play | plan | pip | me | friends | arrive | speak | large | offline
 // Needs the guest build, the local backend with ALLOW_GUESTS=1, and `adb reverse tcp:3210 tcp:3210`.
 import { execFileSync } from "node:child_process";
 import { ConvexHttpClient } from "convex/browser";
@@ -191,6 +191,91 @@ const parts = {
     await see("Where to next?", 10);
     await sleep(2500);
     shot("44-home-again");
+  },
+  async arrive() {
+    step("walk to a place and check in there");
+    const db = new ConvexHttpClient(process.env.CONVEX_URL ?? "http://127.0.0.1:3210");
+    const { places } = await db.query(api.cities.get, { key: "bengaluru" });
+    const place = places.find((p) => p.name === "Cubbon Park");
+    adb("emu", "geo", "fix", "77.5946", "12.9716");
+    await toCity();
+    const y = panelTop() + 130 * D;
+    for (let i = 0; i < 8 && !look().some((n) => /^Cubbon Park, Sight/.test(n.label) && n.x1 >= 0 && n.x2 <= W); i++) await swipe(W * 0.8, y, W * 0.15, y, 250);
+    await tap(/^Cubbon Park, Sight/);
+    await tap(/^(Start quest|Carry on)$/);
+    await see("Stop", 20);
+    await sleep(4000);
+    // Half way first, so the directions can be seen to move along.
+    adb("emu", "geo", "fix", String((77.5946 + place.lng) / 2), String((12.9716 + place.lat) / 2));
+    await sleep(6000);
+    shot("70-half-way");
+    adb("emu", "geo", "fix", String(place.lng), String(place.lat));
+    await see("You made it!", 25);
+    await sleep(1500);
+    shot("71-arrived");
+    await tap("Check in");
+    await see(/Quest done!|Level \d+!/, 30);
+    await sleep(2800);
+    shot("72-really-there");
+    step("a photo");
+    await tap("Add a photo");
+    await sleep(3500);
+    if (inFront() === "app.waylore") throw new Error("the camera did not open");
+    // The camera is another app: its shutter, then its tick.
+    const press = async (id) => { for (let i = 0; i < 12; i++) { const n = look().find((x) => id.test(x.label) || id.test(x.text)); if (n) { shell("input", "tap", String(Math.round(n.x)), String(Math.round(n.y))); await sleep(2500); return; } await sleep(700); } throw new Error(`the camera has no ${id}`); };
+    if (look().some((n) => /^While using the app$/.test(n.text))) await press(/^While using the app$/);
+    await press(/^(Shutter|Take photo)/i);
+    await press(/^(Done|OK|Confirm)/i);
+    await see(/^Photo saved/, 40);
+    shot("73-photo-saved");
+    await tap("Open the quest log");
+    await see(/ done$/, 15);
+    adb("emu", "geo", "fix", "77.5946", "12.9716");
+    step("the picture to share");
+    await tap("Story");
+    await see("Share as a picture", 10);
+    await tap("Share as a picture");
+    await sleep(5000);
+    if (inFront() === "app.waylore") problems.push("the share panel did not open");
+    await key("KEYCODE_BACK");
+    await sleep(800);
+    shot("74-story");
+  },
+  async speak() {
+    step("speaking to Pip");
+    await toCity();
+    await tap("Ask Pip");
+    await tap("Ask by voice");
+    await sleep(2500);
+    shot("80-listening");
+    await tap("Stop recording");
+    // The virtual phone hears silence, so what matters is that the app says something sensible and carries on.
+    await sleep(14000);
+    shot("81-after-silence");
+    await key("KEYCODE_BACK");
+  },
+  async large() {
+    step("the largest text");
+    shell("settings", "put", "system", "font_scale", "1.5");
+    try {
+      await toCity();
+      shot("90-large-city");
+      await tap(/^Bangalore Palace, Sight/, 20);
+      await sleep(1500);
+      shot("91-large-place");
+      await key("KEYCODE_BACK");
+      await tap("Passport");
+      await see("Badges", 15);
+      shot("92-large-passport");
+      await tap("Quests");
+      await sleep(1500);
+      shot("93-large-quests");
+      await tap("Ask Pip");
+      await sleep(1200);
+      shot("94-large-pip");
+    } finally {
+      shell("settings", "put", "system", "font_scale", "1.0");
+    }
   },
   async offline() {
     step("save the city");

@@ -20,7 +20,7 @@ export default function Home() {
   const today = useToday();
   const { data: cities } = useQuery(convexQuery(api.cities.recent, {}));
   const live = useQuery(convexQuery(api.trips.mine, session.ready ? session.auth : "skip")).data;
-  const trips = useKept("trips", live, useSavedCities().length > 0);
+  const trips = useKept(session.ready ? "trips" : undefined, live, useSavedCities().length > 0);
   const open = (key: string) => go(`/city/${encodeURIComponent(key)}`);
   const pins = (cities ?? []).flatMap((x): Pin[] => (x.lat === undefined || x.lng === undefined ? [] : [{ id: x.key, name: x.name, lat: x.lat, lng: x.lng, kind: "city", photo: x.photo, rank: 1 }]));
   useScene({ place: null, pins, onPick: open }, [pins.map((p) => p.id + Boolean(p.photo)).join()]);

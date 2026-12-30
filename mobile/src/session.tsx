@@ -7,7 +7,7 @@ import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
 import { ConvexProvider, ConvexProviderWithAuth, useConvexAuth, type ConvexReactClient } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { WORKOS_CLIENT_ID } from "../../convex/lib/publicConfig";
-import { forgetPerson, read, useKept, useOnline, write } from "./offline";
+import { belongsTo, forgetPerson, read, useKept, useOnline, write } from "./offline";
 
 export type Session = { auth: { guest?: string }; ready: boolean; name: string; points: number; workos: boolean; busy: boolean; signIn: () => void; signOut: () => void; rename: (name: string) => void };
 const Context = createContext<Session | null>(null);
@@ -34,16 +34,16 @@ const urlSafe = (s: string) => s.replace(/\+/g, "-").replace(/\//g, "_").replace
 const random = () => urlSafe(btoa(String.fromCharCode(...Crypto.getRandomBytes(32))));
 
 class Refused extends Error {}
-async function exchange(body: Record<string, string>): Promise<Tokens & { firstName?: string }> {
+async function exchange(body: Record<string, string>): Promise<Tokens & { id: string; firstName?: string }> {
   const res = await fetch(`${API}/authenticate`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ client_id: WORKOS_CLIENT_ID, ...body }) });
   // Only a clear refusal ends a session. A bad connection does not.
   if (res.status >= 400 && res.status < 500 && res.status !== 429) throw new Refused("Sign-in was refused");
   if (!res.ok) throw new Error("Sign-in is not available right now");
-  const data = (await res.json()) as { access_token: string; refresh_token: string; user?: { first_name?: string | null } };
+  const data = (await res.json()) as { access_token: string; refresh_token: string; user: { id: string; first_name?: string | null } };
   await SecureStore.setItemAsync(REFRESH, data.refresh_token);
   const part = data.access_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
   tokens = { access: data.access_token, until: (JSON.parse(atob(part)) as { exp: number }).exp * 1000 };
-  return { ...tokens, firstName: data.user?.first_name ?? undefined };
+  return { ...tokens, id: data.user.id, firstName: data.user.first_name ?? undefined };
 }
 let refreshing: Promise<string | null> | null = null;
 /** One refresh at a time: each refresh token works only once. */
@@ -77,7 +77,8 @@ async function signIn(): Promise<string | undefined> {
   const code = back.get("code");
   if (!code || back.get("state") !== check) return "Sign-in did not finish. Try again.";
   try {
-    const { firstName } = await exchange({ grant_type: "authorization_code", code, code_verifier: verifier });
+    const { id, firstName } = await exchange({ grant_type: "authorization_code", code, code_verifier: verifier });
+    belongsTo(id);
     write("firstName", firstName);
     set({ loading: false, signedIn: true });
   } catch (e) {
@@ -102,7 +103,7 @@ export function Backend({ client, children }: { client: ConvexReactClient; child
 }
 
 /** Makes sure a user row exists before anything needs one. */
-function useProfile(auth: { guest?: string }, allowed: boolean, suggested: string) {
+function useProfile(auth: { guest?: string }, allowed: boolean, suggested: string, known = true) {
   const me = useQuery(convexQuery(api.users.me, allowed ? auth : "skip"));
   const { mutate } = useMutation({ mutationFn: useConvexMutation(api.users.save) });
   const missing = allowed && me.data === null;
@@ -112,7 +113,13 @@ function useProfile(auth: { guest?: string }, allowed: boolean, suggested: strin
   const online = useOnline();
   const kept = useKept("me", me.data ?? undefined, true);
   const who = me.data === null ? undefined : (me.data ?? kept);
-  return { ready: Boolean(who) && (allowed || !online), name: who?.name ?? "", points: who?.points ?? 0, rename: (name: string) => mutate({ ...auth, name }) };
+  return {
+    // Without a connection, the kept person counts only while their session has not been ended.
+    ready: Boolean(who) && (allowed || (!online && known)),
+    name: who?.name ?? "",
+    points: who?.points ?? 0,
+    rename: (name: string) => mutate({ ...auth, name }),
+  };
 }
 
 function Guest({ children }: { children: ReactNode }) {
@@ -128,7 +135,8 @@ const nobody = {};
 function Workos({ children, onProblem }: { children: ReactNode; onProblem: (text: string) => void }) {
   const { isAuthenticated, isLoading } = useConvexAuth();
   const [busy, setBusy] = useState(false);
-  const profile = useProfile(nobody, isAuthenticated, read<string>("firstName") ?? "Traveller");
+  const { signedIn } = useSyncExternalStore(subscribe, () => state);
+  const profile = useProfile(nobody, isAuthenticated, read<string>("firstName") ?? "Traveller", signedIn);
   const start = () => {
     if (busy) return;
     setBusy(true);

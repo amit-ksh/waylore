@@ -43,20 +43,32 @@ let savedCities = read<SavedCity[]>("cities") ?? [];
 export const useSavedCities = () => useSyncExternalStore(subscribe, () => savedCities);
 export const isSaved = (key?: string) => savedCities.some((c) => c.key === key);
 
+// Goes up when kept copies are forgotten, so screens that are open let go of theirs too.
+let person = 0;
+
 /** Live data when there is any, and the last kept copy until then. Kept only when asked to. */
 export function useKept<T>(name: string | undefined, live: T | undefined, keep: boolean): T | undefined {
   useEffect(() => {
     if (name && keep && live) write(name, live);
   }, [name, live, keep]);
-  const kept = useMemo(() => (name ? read<T>(name) : undefined), [name]);
+  const now = useSyncExternalStore(subscribe, () => person);
+  const kept = useMemo(() => (name ? read<T>(name) : undefined), [name, now]);
   return live ?? kept;
 }
 
 /** Forgets what belongs to a person, when they sign out. Saved maps stay. */
 export function forgetPerson() {
   try {
-    for (const k of Object.keys(localStorage)) if (/^waylore-kept:(me|trip:|trips|later)/.test(k)) localStorage.removeItem(k);
+    for (const k of Object.keys(localStorage)) if (/^waylore-kept:(me$|trip:|trips$|later$|owner$)/.test(k)) localStorage.removeItem(k);
   } catch {}
+  person++;
+  setWaiting([]);
+}
+/** Someone else signing in on this browser must not find the last person's things. */
+export function belongsTo(id: string) {
+  if (read("owner") === id) return;
+  forgetPerson();
+  write("owner", id);
 }
 
 // --- the map ---

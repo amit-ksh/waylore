@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** accounts/fireworks/models/glm-5p3-flash (Fireworks, changeable with `FIREWORKS_MODEL`); AssemblyAI assemblyai-stt-3-7 / universal-2 (speech)
 - **Started:** 2026-12-29T11:45:07Z
-- **Last updated:** 2026-12-29T18:31:05Z
+- **Last updated:** 2026-12-30T00:09:00Z
 
 ## Partner evidence
 
@@ -80,9 +80,22 @@ mascot modelled in code, a new logo and one design system
 (`src/world/`, `src/Go.tsx`, `src/Reward.tsx`, `art/`, `src/theme.css`). Checked
 on an Android phone with the real services, using a guest identity.
 
-### 2026-12-29 - working tree
+### 2026-12-29 - 2761ddb
 Added daily challenges and streaks counted on the server, sharing a position
 with a trip's crew for up to two hours, saved cities that open without a
 connection, and spoken answers and turns (`convex/lib/daily.ts`,
 `convex/crew.ts`, `src/offline.ts`, `src/speech.ts`). Convex features: scheduled
 functions.
+
+### 2026-12-29 - 05be9d9
+Wrote a native phone app in React Native with the same backend, rules and
+artwork as the website, sign-in through the phone's browser, and a globe drawn
+on the GPU (`mobile/`, `shared/`). Fixed WorkOS sign-in, whose tokens carry the
+environment's main client as issuer (`convex/auth.config.ts`).
+
+### 2026-12-30 - working tree
+Tested the phone app from end to end on an emulated Android phone and fixed what
+that found: the microphone was missing from the build, saved trips could not be
+opened offline, and a trip kept on a device stayed visible after its owner's
+session ended (`mobile/app.json`, `mobile/src/City.tsx`, `mobile/src/offline.ts`,
+`src/offline.ts`, `tests/phone/tour.mjs`).

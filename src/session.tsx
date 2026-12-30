@@ -1,10 +1,10 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
 import { useConvexAuth } from "convex/react";
 import { useAuth } from "@workos-inc/authkit-react";
 import { api } from "../convex/_generated/api";
-import { forgetPerson, useKept, useOnline } from "./offline";
+import { belongsTo, forgetPerson, useKept, useOnline } from "./offline";
 
 export type Session = {
   /** Spread into every call that needs to know who is asking. */
@@ -63,7 +63,14 @@ export function GuestSession({ children }: { children: ReactNode }) {
 export function WorkosSession({ children }: { children: ReactNode }) {
   const { user, signIn, signOut } = useAuth();
   const { isAuthenticated } = useConvexAuth();
-  const profile = useProfile({}, isAuthenticated, user?.firstName ?? "Traveller");
+  // Before the first screen that could show a kept copy.
+  const id = user?.id;
+  const [owner, setOwner] = useState<string>();
+  useLayoutEffect(() => {
+    if (id) belongsTo(id);
+    setOwner(id);
+  }, [id]);
+  const profile = useProfile({}, isAuthenticated && owner === id, user?.firstName ?? "Traveller");
   return (
     <Context.Provider value={{ auth: {}, ...profile, workos: true, signIn: () => {
           // Come back to the same page afterwards.

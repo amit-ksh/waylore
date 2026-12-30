@@ -104,6 +104,8 @@ The app is built to `mobile/android/app/build/outputs/apk/release/app-release.ap
 
 In WorkOS, add the redirect `app.waylore://auth/callback`.
 
+`node tests/phone/tour.mjs` taps through the installed app on an emulated Android phone, using a build made with `EXPO_PUBLIC_GUEST=1`. Set the phone's animation scales to 0 first. It uses the real services, so it spends a few credits.
+
 ## Test
 
 ```bash

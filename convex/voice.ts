@@ -47,7 +47,7 @@ async function transcribe(ctx: ActionCtx, secret: string | undefined, storageId:
     for (let i = 0; i < 40; i++) {
       const state = await call(`transcript/${job.id}`);
       if (state.status === "completed") return String(state.text ?? "").slice(0, 1000);
-      if (state.status === "error") throw new Error("The recording could not be understood");
+      if (state.status === "error") throw new Error("I didn't catch that. Try again a little closer, or type instead");
       await new Promise((done) => setTimeout(done, 1500));
     }
     throw new Error("Transcription took too long");

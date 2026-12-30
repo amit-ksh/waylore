@@ -16,7 +16,7 @@ export default function Home() {
   const session = useSession();
   const { data: cities } = useQuery(convexQuery(api.cities.recent, {}));
   const live = useQuery(convexQuery(api.trips.mine, session.ready ? session.auth : "skip")).data;
-  const trips = useKept("trips", live, useSavedCities().length > 0);
+  const trips = useKept(session.ready ? "trips" : undefined, live, useSavedCities().length > 0);
   const open = (key: string) => go(`/explore?city=${encodeURIComponent(key)}`);
   const pins = (cities ?? []).flatMap((c): Pin[] => (c.lat === undefined || c.lng === undefined ? [] : [{ id: c.key, name: c.name, lat: c.lat, lng: c.lng, kind: "city", photo: c.photo, rank: 1 }]));
   useScene({ place: null, pins, onPick: open }, [pins.map((p) => p.id + Boolean(p.photo)).join()]);

@@ -59,7 +59,7 @@ export default function City({ name }: { name: string }) {
   }, [cityKey]);
 
   const mine = useQuery(convexQuery(api.trips.mine, session.ready ? session.auth : "skip"));
-  const tripId = useKept("trips", mine.data, anySaved)?.find((t) => t.cityKey === cityKey)?._id;
+  const tripId = useKept(session.ready ? "trips" : undefined, mine.data, anySaved)?.find((t) => t.cityKey === cityKey)?._id;
   const liveTrip = useQuery(convexQuery(api.trips.get, tripId ? { ...session.auth, tripId } : "skip")).data;
   const trip = useKept(tripId && `trip:${tripId}`, liveTrip ?? undefined, isSaved(cityKey));
 

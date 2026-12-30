@@ -48,17 +48,28 @@ const none: never[] = [];
 export const useSavedCities = () => useSyncExternalStore(subscribe, () => read<SavedCity[]>("cities") ?? none);
 export const isSaved = (key?: string) => (read<SavedCity[]>("cities") ?? none).some((c) => c.key === key);
 
+// Goes up when kept copies are forgotten, so screens that are open let go of theirs too.
+let person = 0;
+
 /** Live data when there is any, and the last kept copy until then. Kept only when asked to. */
 export function useKept<T>(name: string | undefined, live: T | undefined, keep: boolean): T | undefined {
   useEffect(() => {
     if (name && keep && live) write(name, live);
   }, [name, live, keep]);
-  const kept = useMemo(() => (name ? read<T>(name) : undefined), [name]);
+  const now = useSyncExternalStore(subscribe, () => person);
+  const kept = useMemo(() => (name ? read<T>(name) : undefined), [name, now]);
   return live ?? kept;
 }
 /** Forgets what belongs to a person, when they sign out. Saved maps stay. */
 export function forgetPerson() {
-  for (const k of [...mem.keys()]) if (/^(me|trip:|trips$|later$)/.test(k)) write(k, undefined);
+  person++;
+  for (const k of [...mem.keys()]) if (/^(me$|trip:|trips$|later$|owner$|firstName$)/.test(k)) write(k, undefined);
+}
+/** Someone else signing in on this phone must not find the last person's things. */
+export function belongsTo(id: string) {
+  if (read("owner") === id) return;
+  forgetPerson();
+  write("owner", id);
 }
 
 // Any style built on the same tiles fills the same store, so our own map finds them there.
