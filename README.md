@@ -130,3 +130,7 @@ Pip and the toys are modelled in code. `node art/render.mjs` draws them into `pu
 The plan, design system, architecture and landing notes are in [`docs/`](docs/). Open them in a browser after `npm install`.
 
 Map: OpenFreeMap © OpenMapTiles, data © OpenStreetMap contributors. Places and routes powered by Geoapify. Weather data by Open-Meteo.com. Photos from Wikimedia Commons, each linked to its credit. Typeface: Gabarito.
+
+## License
+
+Copyright 2026 amit-ksh. Licensed under the [Apache License 2.0](LICENSE). Map data, photos and quoted pages belong to their own authors and keep their own terms.
