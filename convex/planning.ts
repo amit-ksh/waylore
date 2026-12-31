@@ -1,4 +1,4 @@
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalAction, internalMutation, internalQuery, mutation } from "./_generated/server";
 import { costsCache } from "./lib/caches";
@@ -25,8 +25,8 @@ export const savePreferences = mutation({
     const { user } = await requireMember(ctx, tripId, secret);
     const trip = await ctx.db.get("trips", tripId);
     // Locked once plans exist, so nobody can probe another's limit by editing and re-planning.
-    if (!trip || trip.status !== "planning" || trip.building) throw new Error("Preferences are locked while there are plans");
-    if (wishes.dailyLimit !== undefined && !(wishes.dailyLimit > 0 && wishes.dailyLimit < 1e9)) throw new Error("Enter a limit above zero");
+    if (!trip || trip.status !== "planning" || trip.building) throw new ConvexError("Preferences are locked while there are plans");
+    if (wishes.dailyLimit !== undefined && !(wishes.dailyLimit > 0 && wishes.dailyLimit < 1e9)) throw new ConvexError("Enter a limit above zero");
     const doc = {
       tripId,
       userId: user._id,
@@ -44,12 +44,12 @@ export const generate = mutation({
   args: { guest, tripId: v.id("trips") },
   handler: async (ctx, args) => {
     const { member } = await requireMember(ctx, args.tripId, args.guest);
-    if (member.role !== "organiser") throw new Error("Only the organiser can make plans");
+    if (member.role !== "organiser") throw new ConvexError("Only the organiser can make plans");
     const trip = await ctx.db.get("trips", args.tripId);
     const running = trip?.building && Date.now() - (trip.buildStartedAt ?? 0) < STALE_JOB;
     if (!trip || trip.status !== "planning" || running) return;
     const limit = await limits.limit(ctx, "newPlans");
-    if (!limit.ok) throw new Error("Planning is full for today");
+    if (!limit.ok) throw new ConvexError("Planning is full for today");
     await ctx.db.patch("trips", args.tripId, { building: true, buildStartedAt: Date.now(), planError: undefined });
     await searchPool.enqueueAction(ctx, internal.planning.build, { tripId: args.tripId });
   },
@@ -167,7 +167,7 @@ export const vote = mutation({
   handler: async (ctx, args) => {
     const { user } = await requireMember(ctx, args.tripId, args.guest);
     const plan = await ctx.db.get("plans", args.planId);
-    if (!plan || plan.tripId !== args.tripId) throw new Error("That plan is gone");
+    if (!plan || plan.tripId !== args.tripId) throw new ConvexError("That plan is gone");
     const old = await ctx.db.query("votes").withIndex("by_trip_user", (q) => q.eq("tripId", args.tripId).eq("userId", user._id)).unique();
     if (old) await ctx.db.patch("votes", old._id, { planId: args.planId });
     else await ctx.db.insert("votes", { tripId: args.tripId, userId: user._id, planId: args.planId });
@@ -179,7 +179,7 @@ export const choose = mutation({
   args: { guest, tripId: v.id("trips"), planId: v.id("plans") },
   handler: async (ctx, args) => {
     const { member } = await requireMember(ctx, args.tripId, args.guest);
-    if (member.role !== "organiser") throw new Error("Only the organiser can lock in a plan");
+    if (member.role !== "organiser") throw new ConvexError("Only the organiser can lock in a plan");
     const trip = await ctx.db.get("trips", args.tripId);
     const plan = await ctx.db.get("plans", args.planId);
     if (!trip || !plan || plan.tripId !== args.tripId || trip.status !== "voting") return;
@@ -211,7 +211,7 @@ export const reopen = mutation({
   args: { guest, tripId: v.id("trips") },
   handler: async (ctx, args) => {
     const { member } = await requireMember(ctx, args.tripId, args.guest);
-    if (member.role !== "organiser") throw new Error("Only the organiser can reopen planning");
+    if (member.role !== "organiser") throw new ConvexError("Only the organiser can reopen planning");
     for (const p of await ctx.db.query("plans").withIndex("by_trip", (q) => q.eq("tripId", args.tripId)).take(10))
       await ctx.db.delete("plans", p._id);
     for (const x of await ctx.db.query("votes").withIndex("by_trip_user", (q) => q.eq("tripId", args.tripId)).take(30))

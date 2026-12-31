@@ -6,7 +6,7 @@ import { useConvexMutation } from "@convex-dev/react-query";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { metres } from "../../../convex/lib/geo";
-import { WORTH, away, dayText, reason } from "../../../shared/play";
+import { away, dayText, isDone, reason, worthOf } from "../../../shared/play";
 import { Panel, type Snap } from "../Panel";
 import { PlaceBody, PlaceHead } from "../Place";
 import { go, useBack } from "../router";
@@ -61,11 +61,11 @@ export default function Quest({ data, tripId, frame, setSnap, pickDates }: TabPr
     return (
       <Panel key="stop" label={open.stop.name} snap={low} onSnap={setLow} peek={158} scrollKey={open._id} head={<PlaceHead place={open.stop} gap={gap(open)} main={open.type === "main"} onClose={() => setPicked(undefined)} />}>
         <PlaceBody place={open.stop} canAsk={data.city.researched}>
-          {visit?.method === "verified" ? <Pill label={`You were here, ${visit.points} XP`} icon="check" bg={c.mint} color={c.green} style={{ minHeight: 44 }} /> : <Btn label={visit ? "Go there for more" : "Start quest"} onPress={() => start(open)}><Xp n={WORTH[open.type].near - (visit?.points ?? 0)} /></Btn>}
+          {visit && isDone(visit, open.stop) ? <Pill label={`You were ${visit.method === "verified" ? "here" : "in the city"}, ${visit.points} XP`} icon="check" bg={c.mint} color={c.green} style={{ minHeight: 44 }} /> : <Btn label={visit ? "Go there for more" : "Start quest"} onPress={() => start(open)}><Xp n={worthOf(open.type, open.stop) - (visit?.points ?? 0)} /></Btn>}
           {open.checkins.map((x, i) => (
             <View key={x.id} style={[s.row, { gap: 12 }]}>
               {x.photo ? <Image source={{ uri: x.photo }} style={{ width: 64, height: 64, borderRadius: 16 }} accessibilityLabel={`Taken by ${x.name}`} /> : <Face name={x.name} i={i} />}
-              <View style={s.grow}><T w={700}>{x.name}</T><Quiet>{x.method === "verified" ? "Was here" : "Marked it visited"}</Quiet></View>
+              <View style={s.grow}><T w={700}>{x.name}</T><Quiet>{x.method === "verified" ? "Was here" : "Was in the city"}</Quiet></View>
               {x.yours && x.photo && <Link label="Delete photo" onPress={() => removePhoto.mutate({ ...session.auth, tripId, checkinId: x.id })} />}
             </View>
           ))}
@@ -84,7 +84,7 @@ export default function Quest({ data, tripId, frame, setSnap, pickDates }: TabPr
       {q.type === "main" && (mine(q) ? <Done /> : <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: c.well, alignItems: "center", justifyContent: "center" }}><T w={700} size={14}>{main.indexOf(q) + 1}</T></View>)}
       <Tile kind={q.stop.kind} photo={q.stop.photo} />
       <View style={s.grow}><T w={700} numberOfLines={1}>{q.stop.name}</T>{Number.isFinite(gap(q)) ? <Quiet>{away(gap(q))} away</Quiet> : q.checkins.length ? <Quiet>{q.checkins.length} checked in</Quiet> : null}</View>
-      {mine(q) ? q.type === "side" && <Done /> : <Xp n={WORTH[q.type].near} />}
+      {mine(q) ? q.type === "side" && <Done /> : <Xp n={worthOf(q.type, q.stop)} />}
     </Pressable>
     {leg?.(q.stop.externalId)}
     </Fragment>
@@ -95,7 +95,7 @@ export default function Quest({ data, tripId, frame, setSnap, pickDates }: TabPr
       {next ? (
         <View style={[s.row, { padding: 10, gap: 12, borderRadius: 24, backgroundColor: c.ink }]}>
           <Photo photo={next.stop.photo} kind={next.stop.kind} style={{ width: 80, height: 80, borderRadius: 18 }} />
-          <Pressable accessibilityRole="button" accessibilityLabel={`Next quest: ${next.stop.name}`} style={[s.grow, { gap: 3 }]} onPress={() => pick(next._id)}><T size={14} color="#dfe5d6">{done ? "Next" : "First"} {next.type === "main" ? "main quest" : "side quest"}</T><T w={700} size={18} color="#fff" numberOfLines={1}>{next.stop.name}</T><Xp n={WORTH[next.type].near} color="#fff" /></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Next quest: ${next.stop.name}`} style={[s.grow, { gap: 3 }]} onPress={() => pick(next._id)}><T size={14} color="#dfe5d6">{done ? "Next" : "First"} {next.type === "main" ? "main quest" : "side quest"}</T><T w={700} size={18} color="#fff" numberOfLines={1}>{next.stop.name}</T><Xp n={worthOf(next.type, next.stop)} color="#fff" /></Pressable>
           <Btn small label="Go" onPress={() => start(next)} style={{ marginRight: 4 }} />
         </View>
       ) : <Says pose="cheer" text={data.trip.roam ? "All caught up! Shall we find another?" : "Every quest done. What a trip!"}><Link label={data.trip.roam ? "Back to the map" : "See your story"} onPress={() => (data.trip.roam ? go(`/city/${encodeURIComponent(data.trip.cityKey)}`) : (setSnap("full"), go(`/trip/${tripId}?tab=story`, true)))} /></Says>}

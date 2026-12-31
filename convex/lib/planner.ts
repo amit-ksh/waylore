@@ -1,6 +1,5 @@
 // Builds plans from stored places. Pure code: a model never invents a stop.
-import { byNearest, metres } from "./geo";
-import { CITY_REACH } from "./rules";
+import { CITY_REACH, byNearest, metres } from "./geo";
 
 export type Stop = {
   externalId: string;

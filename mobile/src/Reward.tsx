@@ -91,7 +91,7 @@ export default function Reward({ gained: quested, verified, before, had, dailies
         <ScrollView contentContainerStyle={{ flexGrow: 1, alignItems: "center", justifyContent: "center", gap: 15, padding: 22, paddingTop: inset.top + 18, paddingBottom: inset.bottom + 20 }}>
           <Animated.View entering={calm ? undefined : ZoomIn.springify().damping(9)}><Pip pose={gained ? "cheer" : "wave"} size={190} /></Animated.View>
           <H1 size={34} style={{ textAlign: "center" }}>{gained ? (up ? `Level ${levelOf(before + gained).level}!` : "Quest done!") : "Already counted"}</H1>
-          <T size={18} style={{ textAlign: "center" }}>{gained ? (verified ? `You really were at ${quest.stop.name}.` : `${quest.stop.name} is marked visited.`) : `Check in within 150 metres of ${quest.stop.name} to earn more.`}</T>
+          <T size={18} style={{ textAlign: "center" }}>{gained ? (verified ? `You really were at ${quest.stop.name}.` : `${quest.stop.name} is marked visited.`) : `You checked in at ${quest.stop.name} before.`}</T>
           {gained > 0 && (
             <View style={{ alignSelf: "stretch", gap: 12, padding: 18, borderRadius: 24, backgroundColor: c.ink }}>
               <View style={[s.row, { justifyContent: "center" }]} accessible accessibilityLabel={`${gained} XP`}><Toy name="coin" size={44} /><T w={800} size={36} color="#fff">+{shown} XP</T></View>

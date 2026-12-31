@@ -1,4 +1,4 @@
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { action, internalMutation, mutation, type ActionCtx } from "./_generated/server";
@@ -19,7 +19,7 @@ export const allow = internalMutation({
   args: { guest },
   handler: async (ctx, args) => {
     await requireViewer(ctx, args.guest);
-    if (!(await limits.limit(ctx, "voice")).ok) throw new Error("Voice is full for today. Type instead.");
+    if (!(await limits.limit(ctx, "voice")).ok) throw new ConvexError("Voice is full for today. Type instead.");
   },
 });
 
@@ -35,8 +35,8 @@ async function transcribe(ctx: ActionCtx, secret: string | undefined, storageId:
   try {
     await ctx.runMutation(internal.voice.allow, { guest: secret });
     const audio = await ctx.storage.get(storageId);
-    if (!audio) throw new Error("The recording did not upload");
-    if (audio.size > 8_000_000) throw new Error("The recording is too long");
+    if (!audio) throw new ConvexError("The recording did not upload");
+    if (audio.size > 8_000_000) throw new ConvexError("The recording is too long");
     const { upload_url } = await call("upload", { method: "POST", body: audio });
     const job = await call("transcript", {
       method: "POST",
@@ -47,10 +47,10 @@ async function transcribe(ctx: ActionCtx, secret: string | undefined, storageId:
     for (let i = 0; i < 40; i++) {
       const state = await call(`transcript/${job.id}`);
       if (state.status === "completed") return String(state.text ?? "").slice(0, 1000);
-      if (state.status === "error") throw new Error("I didn't catch that. Try again a little closer, or type instead");
+      if (state.status === "error") throw new ConvexError("I didn't catch that. Try again a little closer, or type instead");
       await new Promise((done) => setTimeout(done, 1500));
     }
-    throw new Error("Transcription took too long");
+    throw new ConvexError("Transcription took too long");
   } finally {
     await ctx.storage.delete(storageId);
     if (transcriptId) await call(`transcript/${transcriptId}`, { method: "DELETE" }).catch((e) => report("deleteTranscript", e));

@@ -4,7 +4,7 @@ import { useConvexMutation } from "@convex-dev/react-query";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { metres } from "../../convex/lib/geo";
-import { WORTH, away, dayText, go, reason } from "../lib";
+import { away, dayText, go, isDone, reason, worthOf } from "../lib";
 import { Panel } from "../Panel";
 import { PlaceBody, PlaceHead } from "../Place";
 import { useSession } from "../session";
@@ -57,17 +57,17 @@ export default function Quest({ data, tripId, frame, setSnap, pickDates }: TabPr
     return (
       <Panel key="stop" label={open.stop.name} snap={low} onSnap={setLow} peek={172} scrollKey={open._id} head={<PlaceHead place={open.stop} gap={gap(open)} main={open.type === "main"} onClose={() => setPicked(undefined)} />}>
         <PlaceBody place={open.stop} canAsk={data.city.researched}>
-          {visit?.method === "verified" ? (
-            <p className="pill mint" style={{ justifySelf: "start", minHeight: 44, fontSize: 16 }}><Icon name="check" /> You were here, {visit.points} XP</p>
+          {visit && isDone(visit, open.stop) ? (
+            <p className="pill mint" style={{ justifySelf: "start", minHeight: 44, fontSize: 16 }}><Icon name="check" /> You were {visit.method === "verified" ? "here" : "in the city"}, {visit.points} XP</p>
           ) : (
-            <button className="btn full" onClick={() => start(open)}>{visit ? "Go there for more" : "Start quest"} <Xp n={WORTH[open.type].near - (visit?.points ?? 0)} /></button>
+            <button className="btn full" onClick={() => start(open)}>{visit ? "Go there for more" : "Start quest"} <Xp n={worthOf(open.type, open.stop) - (visit?.points ?? 0)} /></button>
           )}
           {open.checkins.length > 0 && (
             <ul className="rows">
               {open.checkins.map((c) => (
                 <li key={c.id}>
                   {c.photo ? <span className="tile" style={{ width: 64, height: 64 }}><img src={c.photo} alt={`Taken by ${c.name}`} /></span> : <span className="face">{c.name.slice(0, 1).toUpperCase()}</span>}
-                  <span className="grow"><span className="mid">{c.name}</span><br /><span className="small quiet">{c.method === "verified" ? "Was here" : "Marked it visited"}</span></span>
+                  <span className="grow"><span className="mid">{c.name}</span><br /><span className="small quiet">{c.method === "verified" ? "Was here" : "Was in the city"}</span></span>
                   {c.yours && c.photo && <button className="link" onClick={() => removePhoto.mutate({ ...session.auth, tripId, checkinId: c.id })}>Delete photo</button>}
                 </li>
               ))}
@@ -100,7 +100,7 @@ export default function Quest({ data, tripId, frame, setSnap, pickDates }: TabPr
             {q.type === "main" && <span className={`num ${mine(q) ? "done" : ""}`}>{mine(q) ? <Icon name="check" /> : number(q)}</span>}
             <Tile kind={q.stop.kind} photo={q.stop.photo} />
             <span className="grow"><h3 className="clip">{q.stop.name}</h3><span className="small quiet">{Number.isFinite(gap(q)) ? `${away(gap(q))} away` : q.checkins.length ? `${q.checkins.length} checked in` : ""}</span></span>
-            {mine(q) ? q.type === "side" && <span className="num done"><Icon name="check" /></span> : <Xp n={WORTH[q.type].near} />}
+            {mine(q) ? q.type === "side" && <span className="num done"><Icon name="check" /></span> : <Xp n={worthOf(q.type, q.stop)} />}
           </button>
         </li>
         {leg?.(q.stop.externalId)}
@@ -118,7 +118,7 @@ export default function Quest({ data, tripId, frame, setSnap, pickDates }: TabPr
           <button className="grow stack" style={{ gap: 4 }} onClick={() => pick(next._id)}>
             <span className="small" style={{ opacity: 0.85 }}>{done ? "Next" : "First"} {next.type === "main" ? "main quest" : "side quest"}</span>
             <span className="mid clip" style={{ fontSize: 18 }}>{next.stop.name}</span>
-            <Xp n={WORTH[next.type].near} />
+            <Xp n={worthOf(next.type, next.stop)} />
           </button>
           <button className="btn small" style={{ marginRight: 6 }} onClick={() => start(next)}>Go</button>
         </section>

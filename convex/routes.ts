@@ -1,4 +1,4 @@
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { action, internalMutation } from "./_generated/server";
 import { mode } from "./external";
@@ -14,7 +14,7 @@ export const allow = internalMutation({
   args: { guest },
   handler: async (ctx, args) => {
     await requireViewer(ctx, args.guest);
-    if (!(await limits.limit(ctx, "route")).ok) throw new Error("Routes are full for today");
+    if (!(await limits.limit(ctx, "route")).ok) throw new ConvexError("Routes are full for today");
   },
 });
 

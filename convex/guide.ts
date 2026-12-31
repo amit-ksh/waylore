@@ -1,4 +1,4 @@
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation, mutation, query } from "./_generated/server";
 import { searchCache } from "./lib/caches";
@@ -14,9 +14,9 @@ export const ask = mutation({
   args: { cityKey: v.string(), question: v.string() },
   handler: async (ctx, { cityKey, question }) => {
     const questionKey = normalize(question);
-    if (questionKey.length < 3 || question.length > 200) throw new Error("Ask a short question");
+    if (questionKey.length < 3 || question.length > 200) throw new ConvexError("Ask a short question");
     const city = await ctx.db.query("cities").withIndex("by_key", (q) => q.eq("key", cityKey)).unique();
-    if (!city?.researched) throw new Error("Web research is off for this city");
+    if (!city?.researched) throw new ConvexError("Web research is off for this city");
 
     const hit = await ctx.db
       .query("answers")
@@ -26,7 +26,7 @@ export const ask = mutation({
     if (hit && (running || (hit.status !== "pending" && hit.expiresAt > Date.now()))) return hit._id;
 
     const limit = await limits.limit(ctx, "newQuestion");
-    if (!limit.ok) throw new Error("Search is full for today. Saved answers still work.");
+    if (!limit.ok) throw new ConvexError("Search is full for today. Saved answers still work.");
 
     const doc = { cityKey, questionKey, question, status: "pending" as const, searchedAt: Date.now(), expiresAt: 0 };
     const id = hit?._id ?? (await ctx.db.insert("answers", doc));

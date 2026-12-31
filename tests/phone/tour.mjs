@@ -79,15 +79,9 @@ const parts = {
     await sleep(3500);
     shot("12-cycling");
     step("check in");
-    await tap("Check in from here");
-    await see(/Quest done!|Level \d+!|Already counted/, 30);
-    await sleep(3200);
-    shot("13-reward");
-    audit("reward", D);
-    await tap("Open the quest log");
-    await sleep(2500);
-    shot("14-quest-log");
-    audit("quest log", D);
+    // The phone is wherever it is. Being told how far off that is, is the thing to see from a desk.
+    await see(/You can check in within|You made it!/, 10);
+    shot("13-check-in");
   },
   async pip() {
     step("ask Pip by tapping");
@@ -303,9 +297,7 @@ const parts = {
       await tap("Go");
       await see(/No signal, so no route/, 15);
       shot("53-offline-way");
-      await tap("Check in from here");
-      await see(/It counts as soon as/, 10);
-      shot("54-kept-for-later");
+      await see(/You can check in within|You made it!/, 10);
       await tap("Ask Pip");
       await see(/I need a connection/, 8);
       await key("KEYCODE_BACK");

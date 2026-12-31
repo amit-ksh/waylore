@@ -5,9 +5,9 @@ import { convexQuery, useConvexMutation } from "@convex-dev/react-query";
 import * as Haptics from "expo-haptics";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
-import { CHECKIN_METRES, metres } from "../../convex/lib/geo";
+import { CHECKIN_METRES, checkinArea, metres } from "../../convex/lib/geo";
 import type { IconName } from "../../shared/icons";
-import { WORTH, along, away, badgesOf, isWon, isoDay, minutes, reason, type Mode, type Position } from "../../shared/play";
+import { along, away, badgesOf, isWon, isoDay, minutes, reason, worthOf, type Mode, type Position } from "../../shared/play";
 import { Hud } from "./Hud";
 import { checkInLater, useOnline } from "./offline";
 import { Card } from "./Panel";
@@ -35,7 +35,8 @@ export default function Go({ data, tripId, quest, onEnd }: { data: TripData; tri
   const refused = useRefused();
   const crew = useCrew(data.members.length > 1 ? tripId : undefined);
   const { stop } = quest;
-  const target = stop.lat !== undefined && stop.lng !== undefined ? { lat: stop.lat, lng: stop.lng } : null;
+  const area = checkinArea(stop, data.city);
+  const target = area?.pinned ? area : null;
   const gap = here && target ? metres(here, target) : Infinity;
   const [picked, setPicked] = useState<Mode>();
   const mode = picked ?? (gap > 5000 && Number.isFinite(gap) ? "drive" : "walk");
@@ -47,6 +48,8 @@ export default function Go({ data, tripId, quest, onEnd }: { data: TripData; tri
   useEffect(() => void followMe(), []);
 
   const arrived = gap <= CHECKIN_METRES;
+  // A big park can be checked into from its gate, while the directions carry on.
+  const near = Boolean(here && area && metres(here, area) <= area.radius);
   const reachable = Boolean(target) && Number.isFinite(gap) && gap < 200_000 && !arrived;
   const { data: route, isPending, isError } = useRoute(target ? [target] : [], mode, reachable ? origin : null);
   const way = route && here ? along(route, here) : null;
@@ -61,8 +64,8 @@ export default function Go({ data, tripId, quest, onEnd }: { data: TripData; tri
   }, [here, origin, strayed]);
   useScene(
     {
-      place: data.city.lat !== undefined && data.city.lng !== undefined ? { key: data.trip.cityKey, lat: data.city.lat, lng: data.city.lng, reach: data.city.reach } : target && { key: data.trip.cityKey, ...target },
-      pins: target ? [{ id: quest._id, ...target, name: stop.name, kind: stop.kind, photo: stop.photo, taken: true, rank: 1 }] : [],
+      place: data.city.lat !== undefined && data.city.lng !== undefined ? { key: data.trip.cityKey, lat: data.city.lat, lng: data.city.lng, reach: data.city.reach } : target && { key: data.trip.cityKey, lat: target.lat, lng: target.lng },
+      pins: target ? [{ id: quest._id, lat: target.lat, lng: target.lng, name: stop.name, kind: stop.kind, photo: stop.photo, taken: true, rank: 1 }] : [],
       selected: quest._id,
       line: reachable ? route?.line : undefined,
       target: target ?? undefined,
@@ -97,7 +100,7 @@ export default function Go({ data, tripId, quest, onEnd }: { data: TripData; tri
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     },
   });
-  const worth = WORTH[quest.type];
+  const hint = !area ? "This place has no spot on the map, so it can't be checked into." : near ? "" : !here ? "You can check in once I can see you're there." : target ? `You can check in within ${away(area.radius)}. You're ${away(gap)} from it.` : `You can check in once you're in ${data.city.name}.`;
   const press = async () => {
     if (online) return arrive.mutate();
     const at = await followMe();
@@ -105,10 +108,10 @@ export default function Go({ data, tripId, quest, onEnd }: { data: TripData; tri
     toast({ text: "Saved. It counts as soon as you're back online." });
     onEnd();
   };
-  const help = !target ? "Nobody has pinned this one down yet, so I can't draw the way. You can still mark it visited."
+  const help = !target ? `The map doesn't know this one, so I can't draw the way. Ask around, and check in while you're in ${data.city.name}.`
     : refused ? "I can't see where you are, so I can't draw the way. Allow location in your phone's settings and I'll pick it up."
     : !here ? "" : gap >= 200_000 ? `That's ${away(gap)} away. Get to the city first and I'll walk you the rest.`
-    : !online && !arrived ? "No signal, so no route. Pip on the map is you: head for the pin. Check-ins still count once you're back online."
+    : !online && !arrived ? "No signal, so no route. Pip on the map is you: head for the pin. You can still check in when you get there."
     : reachable && !isPending && !route ? (isError ? "I couldn't get the route. Try another way of travelling." : "I found no way there like that. Try another way of travelling.") : "";
 
   return (
@@ -133,8 +136,8 @@ export default function Go({ data, tripId, quest, onEnd }: { data: TripData; tri
         {help ? <Says pose={refused || isError ? "oops" : "think"} text={help} /> : !here && target ? <Says pose="search" busy text="Looking for you. Your phone may ask if that's all right." /> : null}
         {reachable && online && <Segments options={modes} value={mode} onPick={setPicked} />}
         <View style={{ gap: 8 }}>
-          <Btn tone={arrived ? "lime" : "soft"} disabled={arrive.isPending} label={arrive.isPending ? "Checking" : arrived ? "Check in" : "Check in from here"} onPress={press}><Xp n={arrived ? worth.near : worth.far} /></Btn>
-          {!arrived && <Quiet style={{ textAlign: "center" }}>{worth.near} XP if you check in within {CHECKIN_METRES} metres.</Quiet>}
+          {refused && !here ? <Btn label="Turn on location" onPress={() => void followMe()} /> : <Btn disabled={!near || arrive.isPending} label={arrive.isPending ? "Checking" : "Check in"} onPress={press}><Xp n={worthOf(quest.type, stop)} /></Btn>}
+          {hint ? <Quiet style={{ textAlign: "center" }}>{hint}</Quiet> : null}
         </View>
         <Err text={arrive.isError ? reason(arrive.error) : undefined} />
       </Card>

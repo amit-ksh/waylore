@@ -117,3 +117,11 @@ Anyone on a trip can move, reorder and swap stops, seen live by the others
 (`convex/trips.ts`, `src/trip/Edit.tsx`), and each day shows the travel between
 its stops (`convex/routes.ts`). Both on the website and in the phone app.
 Convex features: actions, realtime queries, components.
+
+### 2026-12-31 - HASH
+A quest can now only be finished at the place. The server measures the distance
+and turns away anyone too far off, with more room for parks, beaches and
+mountains (`convex/checkins.ts`, `convex/lib/geo.ts`). Messages from the server
+now reach people on the live site, where Convex hides ordinary errors
+(`shared/play.ts`).
+Convex features: mutations, application errors.

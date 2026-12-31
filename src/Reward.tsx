@@ -54,7 +54,7 @@ export default function Reward({ gained: quested, verified, before, had, dailies
         <motion.div initial={calm ? false : { scale: 0.3, y: 80 }} animate={{ scale: 1, y: 0 }} transition={{ type: "spring", stiffness: 260, damping: 13 }}><Pip pose={gained ? "cheer" : "wave"} size={210} /></motion.div>
         <div className="stack" style={{ gap: 6 }}>
           <h1 id="reward-title" style={{ fontSize: 34 }}>{gained ? (up ? `Level ${levelOf(before + gained).level}!` : "Quest done!") : "Already counted"}</h1>
-          <p style={{ fontSize: 18, fontWeight: 550 }}>{gained ? (verified ? `You really were at ${quest.stop.name}.` : `${quest.stop.name} is marked visited.`) : `Check in within 150 metres of ${quest.stop.name} to earn more.`}</p>
+          <p style={{ fontSize: 18, fontWeight: 550 }}>{gained ? (verified ? `You really were at ${quest.stop.name}.` : `${quest.stop.name} is marked visited.`) : `You checked in at ${quest.stop.name} before.`}</p>
         </div>
         {gained > 0 && (
           <div className="card dark stack" style={{ width: "min(100%, 360px)", gap: 12, padding: 18 }}>

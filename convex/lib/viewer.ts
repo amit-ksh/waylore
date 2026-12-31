@@ -1,4 +1,4 @@
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import type { Id } from "../_generated/dataModel";
 import { env, type MutationCtx, type QueryCtx } from "../_generated/server";
 import { WORKOS_CLIENT_ID } from "./publicConfig";
@@ -22,7 +22,7 @@ export async function viewer(ctx: QueryCtx, secret?: string) {
 
 export async function requireViewer(ctx: QueryCtx, secret?: string) {
   const user = await viewer(ctx, secret);
-  if (!user) throw new Error("Sign in first");
+  if (!user) throw new ConvexError("Sign in first");
   return user;
 }
 
@@ -33,6 +33,6 @@ export async function requireMember(ctx: QueryCtx | MutationCtx, tripId: Id<"tri
     .query("members")
     .withIndex("by_trip_user", (q) => q.eq("tripId", tripId).eq("userId", user._id))
     .unique();
-  if (!member) throw new Error("You are not on this trip");
+  if (!member) throw new ConvexError("You are not on this trip");
   return { user, member };
 }

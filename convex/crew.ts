@@ -1,4 +1,4 @@
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation, mutation, query } from "./_generated/server";
 import { guest, requireMember, requireViewer, viewer } from "./lib/viewer";
@@ -11,7 +11,7 @@ export const share = mutation({
   args: { guest, tripId: v.id("trips"), lat: v.number(), lng: v.number(), start: v.boolean() },
   handler: async (ctx, args) => {
     const { user } = await requireMember(ctx, args.tripId, args.guest);
-    if (!(Math.abs(args.lat) <= 90 && Math.abs(args.lng) <= 180)) throw new Error("That is not a position");
+    if (!(Math.abs(args.lat) <= 90 && Math.abs(args.lng) <= 180)) throw new ConvexError("That is not a position");
     const at = { lat: args.lat, lng: args.lng, seenAt: Date.now() };
     const old = await ctx.db.query("positions").withIndex("by_user", (q) => q.eq("userId", user._id)).unique();
     if (old && old.tripId === args.tripId && !args.start) {

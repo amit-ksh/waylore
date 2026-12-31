@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { ConvexHttpClient } from "convex/browser";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { api } from "../../convex/_generated/api";
+import { checkinArea } from "../../convex/lib/geo";
 import type { Id } from "../../convex/_generated/dataModel";
 // @ts-expect-error plain JavaScript helper
 import { PORT, startStub } from "./stub.mjs";
@@ -236,12 +237,19 @@ describe("a trip", () => {
     expect(new Set(state.quests.map((q) => q.stop.externalId)).size).toBe(state.quests.length);
   });
 
-  it("scores check-ins: visited first, upgraded to verified on arrival, never twice", async () => {
+  it("lets nobody finish a quest from afar, and never counts one twice", async () => {
     const quest = (await trip(alice))!.quests.find((q) => q.type === "main")!;
     const at = { guest: alice, tripId, questId: quest._id };
-    expect(await db.mutation(api.checkins.checkIn, at)).toMatchObject({ method: "visited", gained: 30 });
-    expect(await db.mutation(api.checkins.checkIn, { ...at, lat: 0, lng: 0 })).toMatchObject({ method: "visited", gained: 0 });
-    expect(await db.mutation(api.checkins.checkIn, { ...at, lat: quest.stop.lat, lng: quest.stop.lng })).toMatchObject({ method: "verified", gained: 70 });
+    const { radius } = checkinArea(quest.stop)!;
+    const north = (metres: number) => ({ lat: quest.stop.lat! + metres / 111_195, lng: quest.stop.lng });
+    await expect(db.mutation(api.checkins.checkIn, at)).rejects.toThrow(/Turn on location/);
+    await expect(db.mutation(api.checkins.checkIn, { ...at, lat: 0, lng: 0 })).rejects.toThrow(/Get within .* to check in/);
+    await expect(db.mutation(api.checkins.checkIn, { ...at, ...north(radius + 20) })).rejects.toThrow(/Get within/);
+    expect((await trip(alice))!.me.points).toBe(0);
+    expect((await trip(alice))!.quests.find((q) => q._id === quest._id)!.checkins).toEqual([]);
+    expect(await db.mutation(api.checkins.checkIn, { ...at, ...north(radius - 20) })).toMatchObject({ method: "verified", gained: 100 });
+    // Walked on: nothing more to earn, and no error, so a photo can still be added.
+    expect(await db.mutation(api.checkins.checkIn, { ...at, lat: 0, lng: 0 })).toMatchObject({ method: "verified", gained: 0 });
     expect(await db.mutation(api.checkins.checkIn, { ...at, lat: quest.stop.lat, lng: quest.stop.lng })).toMatchObject({ method: "verified", gained: 0 });
     expect((await trip(alice))!.me.points).toBe(100);
     await expect(db.mutation(api.trips.removeQuest, { guest: alice, tripId, questId: quest._id })).rejects.toThrow(/checked in/);

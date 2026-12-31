@@ -1,4 +1,4 @@
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation, mutation, query } from "./_generated/server";
 import { photo, stop } from "./schema";
@@ -21,14 +21,14 @@ export const request = mutation({
   args: { name: v.string() },
   handler: async (ctx, { name }) => {
     const key = normalize(name);
-    if (key.length < 2) throw new Error("Type a city name");
+    if (key.length < 2) throw new ConvexError("Type a city name");
     const city = await ctx.db.query("cities").withIndex("by_key", (q) => q.eq("key", key)).unique();
     // Checking and inserting in one transaction means two visitors cannot start two jobs.
     const keep = city?.status === "ready" ? TTL.web : city?.status === "loading" ? STALE_JOB : 0;
     if (city && Date.now() - city.fetchedAt < keep) return key;
 
     const limit = await limits.limit(ctx, "newCity");
-    if (!limit.ok) throw new Error("Search is full for today. Cities already searched still work.");
+    if (!limit.ok) throw new ConvexError("Search is full for today. Cities already searched still work.");
 
     const doc = {
       key,

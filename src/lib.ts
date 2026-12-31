@@ -1,4 +1,4 @@
-export { WORTH, away, datesText, dayText, isoDay, levelOf, minutes, money, reason, siteOf, type Position } from "../shared/play";
+export { away, datesText, dayText, isDone, isoDay, levelOf, minutes, money, reason, siteOf, worthOf, type Position } from "../shared/play";
 import { useEffect, useRef, useState } from "react";
 
 export function go(path: string, replace = false) {

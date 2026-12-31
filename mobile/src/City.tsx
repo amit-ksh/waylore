@@ -7,7 +7,7 @@ import type { Doc, Id } from "../../convex/_generated/dataModel";
 import { metres } from "../../convex/lib/geo";
 import { mixed } from "../../convex/lib/planner";
 import { normalize } from "../../convex/lib/rules";
-import { WORTH, away, datesText, deed, kindName, reason, type Kind } from "../../shared/play";
+import { away, datesText, deed, isDone, kindName, reason, worthOf, type Kind } from "../../shared/play";
 import { DatesSheet } from "./Calendar";
 import CitySearch from "./CitySearch";
 import { rememberCity } from "./Dock";
@@ -121,7 +121,7 @@ export default function City({ name }: { name: string }) {
   const hearts = open && trip ? trip.hearts.filter((h) => h.externalId === open.externalId) : undefined;
   const liked = hearts?.some((h) => h.yours);
   const openQuest = open && quests.get(open.externalId);
-  const worth = WORTH[openQuest?.type ?? "side"];
+  const worth = open ? worthOf(openQuest?.type ?? "side", open) : 0;
   const cardW = Math.min(width * 0.8, 330);
 
   return (
@@ -145,11 +145,11 @@ export default function City({ name }: { name: string }) {
       {open ? (
         <Panel key="place" label={open.name} snap={snap} onSnap={setSnap} peek={158} scrollKey={open._id} head={<PlaceHead place={open} gap={gap(open)} onClose={close} main={openQuest?.type === "main"} />}>
           <PlaceBody place={open} readAt={open.searchedAt} canAsk={Boolean(city?.researched)}>
-            {visitTo(open)?.method === "verified" ? (
+            {isDone(visitTo(open), open) ? (
               <Pill label="Quest done" icon="check" bg={c.mint} color={c.green} style={{ minHeight: 44 }} />
             ) : (
               <View style={s.row}>
-                <Btn style={s.grow} label={visitTo(open) ? "Go for more" : openQuest ? "Carry on" : "Start quest"} disabled={accept.isPending} onPress={() => start(open, true)}><Xp n={worth.near - (visitTo(open)?.points ?? 0)} /></Btn>
+                <Btn style={s.grow} label={visitTo(open) ? "Go for more" : openQuest ? "Carry on" : "Start quest"} disabled={accept.isPending} onPress={() => start(open, true)}><Xp n={worth - (visitTo(open)?.points ?? 0)} /></Btn>
                 {openQuest ? hearts && <Btn tone="soft" icon="heart" label={String(hearts.length)} accessibilityLabel={`Heart ${open.name}, ${hearts.length}${liked ? ", yours included" : ""}`} onPress={() => heart.mutate({ ...session.auth, tripId: tripId!, externalId: open.externalId })} /> : <Btn tone="soft" icon="plus" label="Save" accessibilityLabel={`Save ${open.name} for later`} disabled={accept.isPending} onPress={() => start(open, false)} />}
               </View>
             )}
@@ -194,7 +194,7 @@ export default function City({ name }: { name: string }) {
                     <View style={{ flex: 1, justifyContent: "center", gap: 5, paddingHorizontal: 12 }}>
                       <T w={700} size={17} numberOfLines={2} style={{ lineHeight: 20 }}>{p.name}</T>
                       <Quiet numberOfLines={1}>{Number.isFinite(gap(p)) ? `${kindName[p.kind]}, ${away(gap(p))}` : deed[p.kind]}</Quiet>
-                      {doneBy(p) ? <View style={[s.row, { gap: 5 }]}><Icon name="check" size={17} color={c.green} /><T w={700} size={14} color={c.green}>Done</T></View> : <Xp n={WORTH[quests.get(p.externalId)?.type ?? "side"].near} />}
+                      {doneBy(p) ? <View style={[s.row, { gap: 5 }]}><Icon name="check" size={17} color={c.green} /><T w={700} size={14} color={c.green}>Done</T></View> : <Xp n={worthOf(quests.get(p.externalId)?.type ?? "side", p)} />}
                     </View>
                   </Pressable>
                 )}

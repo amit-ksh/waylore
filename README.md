@@ -77,7 +77,7 @@ Also used: Fireworks (language model), Geoapify (places and routes), MapLibre wi
 - **Plans are built by code** from stored places; the model never adds a stop. In a month with rain on most days they lean towards places with a roof, and say so.
 - **Every day can be edited** by anyone on the trip: earlier, later, another day, or something similar nearby instead.
 - **Between stops** the app says how long it takes: on foot up to about 1.6 km, by car beyond. Driving times are rough: map services assume empty roads, so a town speed is the least it allows.
-- **Check-ins** within 150 m count as being there (100 XP, 40 for a side quest); further away they count as visited (30 and 10). Location can be faked.
+- **Check-ins** only work at the place: within 150 m of its pin, 500 m for parks, beaches and lakes, 2 km for national parks and mountains (judged by the name). They earn 100 XP, or 40 for a side quest. A place the map could not find can be checked into from anywhere in its city, for 30 or 10 XP. The server measures the distance, but a device's location can be faked.
 
 ## Deploy
 

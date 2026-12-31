@@ -1,4 +1,4 @@
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import { visitsOf } from "./checkins";
@@ -70,7 +70,7 @@ export const save = mutation({
   args: { guest, name: v.string() },
   handler: async (ctx, args) => {
     const key = await viewerKey(ctx, args.guest);
-    if (!key) throw new Error("Sign in first");
+    if (!key) throw new ConvexError("Sign in first");
     const name = args.name.trim().slice(0, 40) || "Traveller";
     const user = await ctx.db.query("users").withIndex("by_key", (q) => q.eq("key", key)).unique();
     if (user) await ctx.db.patch("users", user._id, { name });

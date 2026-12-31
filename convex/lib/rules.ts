@@ -1,4 +1,5 @@
 // Pure rules with no Convex imports, so they can be unit tested without spending credits.
+import { CITY_REACH } from "./geo";
 
 export const DAY = 24 * 60 * 60 * 1000;
 export const MAX_SEARCH_CITIES = 2;
@@ -80,8 +81,6 @@ const CURRENCY: Record<string, string> = {
 };
 export const currencyOf = (countryCode?: string): string | undefined => CURRENCY[(countryCode ?? "").toLowerCase()];
 
-/** How far from its middle a city is searched, in metres. An island or a small state says its own. */
-export const CITY_REACH = 12_000;
 export type Found = { name?: string; city?: string; state?: string; result_type?: string; category?: string; lat: number; lon: number; rank?: { importance?: number } };
 type Hit = { properties: Found; bbox?: number[] };
 

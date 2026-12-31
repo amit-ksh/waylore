@@ -2,7 +2,7 @@
 import type { FunctionReturnType } from "convex/server";
 import type { api } from "../convex/_generated/api";
 import type { Doc } from "../convex/_generated/dataModel";
-import { metres } from "../convex/lib/geo";
+import { away, metres } from "../convex/lib/geo";
 
 export type Kind = Doc<"places">["kind"];
 export type ToyName = Kind | "coin" | "flag" | "chest" | "compass" | "suitcase" | "flame";
@@ -12,6 +12,8 @@ export const deed: Record<Kind, string> = { sight: "Go and see it", food: "Taste
 
 /** The message from a Convex error, without the server framing. */
 export function reason(e: unknown): string {
+  const said = e instanceof Error && "data" in e ? e.data : undefined;
+  if (typeof said === "string") return said;
   const text = e instanceof Error ? e.message : String(e);
   return /Uncaught Error: ([^\n]+?)(?: at |\n|$)/.exec(text)?.[1] ?? "That did not work. Check your connection and try again.";
 }
@@ -40,8 +42,12 @@ export function money(amount: number, currency?: string): string {
   }
 }
 
-/** What a check-in is worth: close by, and from further away. The server decides; this is only for showing. */
+/** What a check-in is worth: at the place, or in the city when a place has no pin. The server decides; this is only for showing. */
 export const WORTH = { main: { near: 100, far: 30 }, side: { near: 40, far: 10 } } as const;
+type Spot = { lat?: number };
+export const worthOf = (type: keyof typeof WORTH, stop: Spot) => WORTH[type][stop.lat === undefined ? "far" : "near"];
+/** Nothing more to earn here. Older check-ins made from afar can still be topped up by going. */
+export const isDone = (visit: { method: string } | undefined, stop: Spot) => Boolean(visit && (visit.method === "verified" || stop.lat === undefined));
 
 const TITLES = [[1, "Newcomer"], [2, "Wanderer"], [4, "Explorer"], [6, "Pathfinder"], [9, "Local legend"]] as const;
 const xpFor = (level: number) => 25 * (level - 1) * (level + 2);
@@ -54,7 +60,7 @@ export function levelOf(xp: number) {
 }
 
 export const siteOf = (url: string) => /^https?:\/\/(?:www\.)?([^/:]+)/.exec(url)?.[1] ?? url;
-export const away = (m: number) => (m < 1000 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(m / 1000).toFixed(m < 10_000 ? 1 : 0)} km`);
+export { away };
 
 export type Position = { lat: number; lng: number };
 

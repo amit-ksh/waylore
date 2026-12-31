@@ -39,7 +39,9 @@ try {
   await p.screenshot({ path: `${OUT}/41-offline-city.png` });
   await p.locator(".quest .open", { hasText: "City Palace" }).first().click();
   await button(/Carry on/).click();
-  await button(/Check in/).click();
+  if (await button(/^Check in/).isEnabled()) problems.push("a quest can be finished from afar without a connection");
+  await context.setGeolocation({ latitude: 12.9716, longitude: 77.6016 });
+  await button(/^Check in/).click();
   await p.getByRole("status").getByText("back online").waitFor();
 
   await context.setOffline(false);

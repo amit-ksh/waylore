@@ -1,8 +1,8 @@
 // Thin clients for the three outside services. Only actions call these.
 import { env } from "../_generated/server";
-import { metres } from "./geo";
+import { CITY_REACH, metres } from "./geo";
 import { averageYear, type Month } from "./season";
-import { CITY_REACH, alsoKnownAs, closestName, currencyOf, jsonObject, nameScore, pickPlace, plainText, showsPlace, titleFits, words } from "./rules";
+import { alsoKnownAs, closestName, currencyOf, jsonObject, nameScore, pickPlace, plainText, showsPlace, titleFits, words } from "./rules";
 
 /** In automated tests every outside host is replaced by one local stub. */
 export const endpoint = (real: string) => (env.SERVICES_STUB_URL ? `${env.SERVICES_STUB_URL}/${new URL(real).host}${new URL(real).pathname}` : real);

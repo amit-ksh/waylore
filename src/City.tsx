@@ -11,7 +11,7 @@ import CitySearch from "./CitySearch";
 import { rememberCity } from "./Dock";
 import { useGuideSubject } from "./Guide";
 import { Hud, Level, MapButtons } from "./Hud";
-import { WORTH, away, datesText, go, nearestCard, reason } from "./lib";
+import { away, datesText, go, isDone, nearestCard, reason, worthOf } from "./lib";
 import { Panel, type Snap } from "./Panel";
 import { PlaceBody, PlaceHead } from "./Place";
 import { dropCity, isSaved, saveCity, useKept, useOnline, useSavedCities } from "./offline";
@@ -131,7 +131,7 @@ export default function City({ name }: { name: string }) {
   const hearts = open && trip ? trip.hearts.filter((h) => h.externalId === open.externalId) : undefined;
   const liked = hearts?.some((h) => h.yours);
   const openQuest = open && quests.get(open.externalId);
-  const worth = WORTH[openQuest?.type ?? "side"];
+  const worth = open ? worthOf(openQuest?.type ?? "side", open) : 0;
 
   return (
     <>
@@ -156,11 +156,11 @@ export default function City({ name }: { name: string }) {
       {open ? (
         <Panel key="place" label={open.name} snap={snap} onSnap={setSnap} peek={172} scrollKey={open._id} head={<PlaceHead place={open} gap={gap(open)} onClose={close} main={openQuest?.type === "main"} />}>
           <PlaceBody place={open} readAt={open.searchedAt} canAsk={Boolean(city?.researched)}>
-            {visitTo(open)?.method === "verified" ? (
+            {isDone(visitTo(open), open) ? (
               <p className="pill mint" style={{ justifySelf: "start", minHeight: 44, fontSize: 16 }}><Icon name="check" /> Quest done</p>
             ) : (
               <div className="row">
-                <button className="btn grow" disabled={accept.isPending} onClick={() => start(open, true)}>{visitTo(open) ? "Go there for more" : openQuest ? "Carry on" : "Start quest"} <Xp n={worth.near - (visitTo(open)?.points ?? 0)} /></button>
+                <button className="btn grow" disabled={accept.isPending} onClick={() => start(open, true)}>{visitTo(open) ? "Go there for more" : openQuest ? "Carry on" : "Start quest"} <Xp n={worth - (visitTo(open)?.points ?? 0)} /></button>
                 {openQuest ? (
                   hearts && <button className="btn soft" style={{ padding: "0 18px", color: liked ? "var(--red)" : undefined }} aria-pressed={liked} aria-label={`Heart ${open.name}, ${hearts.length}`} onClick={() => heart.mutate({ ...session.auth, tripId: tripId!, externalId: open.externalId })}><Icon name="heart" full={liked} /> {hearts.length}</button>
                 ) : (
@@ -210,7 +210,7 @@ export default function City({ name }: { name: string }) {
                       <button className="open" onClick={() => pick(p._id)}>
                         <h2>{p.name}</h2>
                         <span className="small quiet clip">{Number.isFinite(gap(p)) ? `${kindName[p.kind]}, ${away(gap(p))}` : deed[p.kind]}</span>
-                        {doneBy(p) ? <span className="xp" style={{ color: "var(--green)" }}><Icon name="check" /> Done</span> : <Xp n={WORTH[quests.get(p.externalId)?.type ?? "side"].near} />}
+                        {doneBy(p) ? <span className="xp" style={{ color: "var(--green)" }}><Icon name="check" /> Done</span> : <Xp n={worthOf(quests.get(p.externalId)?.type ?? "side", p)} />}
                       </button>
                     </div>
                   </li>

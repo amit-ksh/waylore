@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { addProtocol, Map as MapView, Marker, setWorkerUrl, type GeoJSONSource } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { CHECKIN_METRES, metres } from "../../convex/lib/geo";
+import { metres } from "../../convex/lib/geo";
 import { circle, framing, type Point } from "../../shared/camera";
 import { onPhone } from "../lib";
 import { mapPart, useSavedCities } from "../offline";
@@ -247,7 +247,7 @@ export default function WorldMap() {
     const view = map.current;
     if (!view || !ready) return;
     (view.getSource("route") as GeoJSONSource).setData(shape(scene.line));
-    (view.getSource("zone") as GeoJSONSource).setData(scene.target ? circle(scene.target, CHECKIN_METRES) : nothing);
+    (view.getSource("zone") as GeoJSONSource).setData(scene.target ? circle(scene.target, scene.target.radius) : nothing);
   }, [lineKey, scene.target?.lat, scene.target?.lng, ready]);
 
   // --- camera: one rule for where it should be, so no move can cancel another ---

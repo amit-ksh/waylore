@@ -1,10 +1,11 @@
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { mutation, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { challengesOf, streakOf, trustedDay, type Visit } from "./lib/daily";
-import { CHECKIN_METRES, metres } from "./lib/geo";
+import { away, checkinArea, metres } from "./lib/geo";
 import { guest, requireMember } from "./lib/viewer";
 
+/** Full points at the place itself; fewer when it has no pin and being in the city has to do. */
 export const POINTS = { main: { verified: 100, visited: 30 }, side: { verified: 40, visited: 10 } };
 
 /** This person's latest check-ins, as the daily rules need them. */
@@ -54,14 +55,25 @@ export const checkIn = mutation({
   handler: async (ctx, args) => {
     const { user, member } = await requireMember(ctx, args.tripId, args.guest);
     const quest = await ctx.db.get("quests", args.questId);
-    if (!quest || quest.tripId !== args.tripId) throw new Error("That quest is gone");
+    if (!quest || quest.tripId !== args.tripId) throw new ConvexError("That quest is gone");
     const old = await ctx.db.query("checkins").withIndex("by_quest_user", (q) => q.eq("questId", args.questId).eq("userId", user._id)).unique();
-    const method = metres({ lat: args.lat, lng: args.lng }, quest.stop) <= CHECKIN_METRES ? "verified" : "visited";
+    const trip = (await ctx.db.get("trips", args.tripId))!;
+    const city = await ctx.db.query("cities").withIndex("by_key", (q) => q.eq("key", trip.cityKey)).unique();
+    const area = checkinArea(quest.stop, city);
+    const gap = area ? metres({ lat: args.lat, lng: args.lng }, area) : Infinity;
+    const there = area !== null && gap <= area.radius;
+    // Only someone who is there can finish a quest. A photo may still follow once they have walked on.
+    if (!there && !old) {
+      if (!Number.isFinite(gap)) throw new ConvexError(`Turn on location to check in, so I can see you made it to ${quest.stop.name}`);
+      if (!area!.pinned) throw new ConvexError(`You can check in here once you're in ${city!.name}`);
+      throw new ConvexError(`Get within ${away(area!.radius)} of ${quest.stop.name} to check in. You're ${away(gap)} from it.`);
+    }
+    const method = there && area.pinned ? "verified" : "visited";
     const points = POINTS[quest.type][method];
     const day = trustedDay(args.day, Date.now());
     const settle = async (gained: number, as: typeof method) => ({ method: as, gained, ...(await payDailies(ctx, user._id, day)) });
     if (old) {
-      // Arriving later upgrades "visited" to "verified"; nothing is counted twice.
+      // Before being there was a must, a quest could be marked from afar. Arriving later upgrades "visited" to "verified"; nothing is counted twice.
       if (old.method === "verified" || method === "visited") {
         if (args.photoId && !old.photoId) await ctx.db.patch("checkins", old._id, { photoId: args.photoId });
         else if (args.photoId) await ctx.storage.delete(args.photoId);

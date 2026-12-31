@@ -1,4 +1,7 @@
+/** Being at a place: directions end here, and it is how close a check-in must be unless the place is a big one. */
 export const CHECKIN_METRES = 150;
+/** How far from its middle a city is searched, in metres. An island or a small state says its own. */
+export const CITY_REACH = 12_000;
 export const SIDE_QUEST_METRES = 1500;
 
 export type Point = { lat?: number; lng?: number };
@@ -11,6 +14,20 @@ export function metres(a: Point, b: Point): number {
     Math.sin(((b.lat - a.lat) * rad) / 2) ** 2 +
     Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(((b.lng - a.lng) * rad) / 2) ** 2;
   return 2 * 6_371_000 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+export const away = (m: number) => (m < 1000 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(m / 1000).toFixed(m < 10_000 ? 1 : 0)} km`);
+
+const VAST = /\b(national park|reserve|wildlife|safari|mount|mountain|volcano)\b/i;
+const WIDE = /\b(park|gardens?|bagh|lakes?|tank|beach|forest|terraces?|zoo|fort|hills?|ridge|waterfalls?|valley|island|taman)\b/i;
+/** A pin marks the middle, so someone inside a park's gate can be far from it. The map gives no outlines; the name says enough. */
+export const checkinMetres = ({ name, kind }: { name: string; kind: string }) => (kind === "food" || /\bmuseum\b/i.test(name) ? CHECKIN_METRES : VAST.test(name) ? 2000 : WIDE.test(name) ? 500 : CHECKIN_METRES);
+
+/** Where someone must be to check in: around the pin or, for a place the map could not find, in its city. */
+export function checkinArea(stop: Point & { name: string; kind: string }, city?: (Point & { reach?: number }) | null) {
+  if (stop.lat !== undefined && stop.lng !== undefined) return { lat: stop.lat, lng: stop.lng, radius: checkinMetres(stop), pinned: true };
+  if (city?.lat !== undefined && city.lng !== undefined) return { lat: city.lat, lng: city.lng, radius: city.reach ?? CITY_REACH, pinned: false };
+  return null;
 }
 
 /**

@@ -41,7 +41,7 @@
 <li>The place joins their newest trip in that city, or starts a free-roaming adventure.</li>
 <li>The browser asks for location, then Convex asks Geoapify for a route from there. That position is used once, and neither stored nor logged.</li>
 <li>The browser follows along the route by itself. It asks for a new one only after straying more than 80 metres.</li>
-<li>At check-in the position goes to Convex, which measures the distance and decides the XP. The browser cannot name its own reward.</li>
+<li>At check-in the position goes to Convex, which measures the distance, refuses anyone who is not there and decides the XP. The browser cannot name its own reward.</li>
 <li>Everyone on the trip sees it at once.</li>
 </ol>
 
@@ -106,7 +106,7 @@
 <ul>
 <li>No query returns another member's budget. Plan prices can still hint at the lowest one, and the app says so.</li>
 <li>Crew sharing keeps one latest position for one trip, and deletes it when it stops or after 2 hours.</li>
-<li>Otherwise location stays in the browser, except for a route or a check-in. Check-ins store "was here" or "visited", not where the person stood.</li>
+<li>Otherwise location stays in the browser, except for a route or a check-in. Check-ins store "was here" or, for a place without a pin, "was in the city", not where the person stood.</li>
 <li>Recordings are deleted from Convex and AssemblyAI once written down.</li>
 <li>Trips are for members only. Invite links are random and can be replaced.</li>
 <li>Web pages are treated as data. The model that reads them can change nothing.</li>

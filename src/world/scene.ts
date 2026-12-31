@@ -26,7 +26,7 @@ export type Scene = {
   /** [lng, lat] pairs in one flat list. */
   line?: number[];
   /** Set while travelling to a stop: the camera follows, and the check-in circle shows. */
-  target?: { lat: number; lng: number };
+  target?: { lat: number; lng: number; radius: number };
   /** Friends sharing where they are. */
   crew?: { id: string; name: string; lat: number; lng: number }[];
 };

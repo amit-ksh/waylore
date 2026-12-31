@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Linking, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming, ZoomIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { CHECKIN_METRES, metres } from "../../../convex/lib/geo";
+import { metres } from "../../../convex/lib/geo";
 import { circle, framing, type Point } from "../../../shared/camera";
 import { kindName, type Kind } from "../../../shared/play";
 import { mapStyle } from "../../../src/world/style";
@@ -159,7 +159,7 @@ export default function WorldMap() {
     const l = scene.line;
     return l && l.length > 3 ? { type: "Feature" as const, properties: {}, geometry: { type: "LineString" as const, coordinates: Array.from({ length: l.length / 2 }, (_, i) => [l[i * 2], l[i * 2 + 1]]) } } : nothing;
   }, [lineKey]);
-  const zone = useMemo(() => (target ? circle(target, CHECKIN_METRES) : nothing), [target?.lat, target?.lng]);
+  const zone = useMemo(() => (target ? circle(target, target.radius) : nothing), [target?.lat, target?.lng]);
 
   return (
     <View style={StyleSheet.absoluteFill}>

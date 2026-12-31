@@ -208,7 +208,17 @@ try {
   await b.locator(".way").waitFor();
   await b.waitForTimeout(2000);
   await look(b, "18-on-the-way-phone");
-  await button(b, /Check in from here/).click();
+  // Too far away to check in. Then they get there.
+  if (await button(b, /^Check in/).isEnabled()) problems.add("a quest can be finished from afar");
+  await b.getByText(/^You can check in within .* from it\.$/).waitFor();
+  const goal = await b.evaluate(async (tripId) => {
+    const guest = localStorage.getItem("waylore-guest");
+    const res = await fetch("http://127.0.0.1:3210/api/query", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: "trips:get", args: { guest, tripId }, format: "json" }) });
+    const id = new URL(location.href).searchParams.get("go");
+    return (await res.json()).value.quests.find((q) => q._id === id).stop;
+  }, new URL(tripUrl).pathname.split("/")[2]);
+  await ben.context.setGeolocation({ latitude: goal.lat, longitude: goal.lng });
+  await button(b, /^Check in/).click();
   await b.locator(".reward").getByText(/\+\d+ XP/).first().waitFor();
   await look(b, "19-reward-phone");
   await button(b, "Open the quest log").click();

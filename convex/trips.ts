@@ -1,4 +1,4 @@
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx } from "./_generated/server";
@@ -8,7 +8,7 @@ import { guest, requireMember, requireViewer, viewer } from "./lib/viewer";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const checkDates = (start: string, end: string) => {
-  if (!DATE.test(start) || !DATE.test(end) || end < start) throw new Error("Pick valid dates");
+  if (!DATE.test(start) || !DATE.test(end) || end < start) throw new ConvexError("Pick valid dates");
 };
 
 async function findEvents(ctx: MutationCtx, city: Doc<"cities">, start: string, end: string) {
@@ -52,7 +52,7 @@ export const create = mutation({
   handler: async (ctx, args) => {
     const user = await requireViewer(ctx, args.guest);
     const city = await ctx.db.query("cities").withIndex("by_key", (q) => q.eq("key", args.cityKey)).unique();
-    if (!city) throw new Error("Search the city first");
+    if (!city) throw new ConvexError("Search the city first");
     checkDates(args.startDate, args.endDate);
     const tripId = await ctx.db.insert("trips", {
       name: `${city.name} trip`,
@@ -85,10 +85,10 @@ export const join = mutation({
   handler: async (ctx, args) => {
     const user = await requireViewer(ctx, args.guest);
     const trip = await ctx.db.query("trips").withIndex("by_inviteCode", (q) => q.eq("inviteCode", args.inviteCode)).unique();
-    if (!trip) throw new Error("This invite link no longer works");
+    if (!trip) throw new ConvexError("This invite link no longer works");
     const members = await ctx.db.query("members").withIndex("by_trip_user", (q) => q.eq("tripId", trip._id)).take(21);
     if (members.some((m) => m.userId === user._id)) return trip._id;
-    if (members.length >= 20) throw new Error("This trip is full");
+    if (members.length >= 20) throw new ConvexError("This trip is full");
     await ctx.db.insert("members", { tripId: trip._id, userId: user._id, role: "friend", points: 0 });
     return trip._id;
   },
@@ -98,7 +98,7 @@ export const resetInvite = mutation({
   args: { guest, tripId: v.id("trips") },
   handler: async (ctx, args) => {
     const { member } = await requireMember(ctx, args.tripId, args.guest);
-    if (member.role !== "organiser") throw new Error("Only the organiser can reset the link");
+    if (member.role !== "organiser") throw new ConvexError("Only the organiser can reset the link");
     await ctx.db.patch("trips", args.tripId, { inviteCode: code() });
   },
 });
@@ -197,10 +197,10 @@ export const addQuest = mutation({
       .query("places")
       .withIndex("by_city", (q) => q.eq("cityKey", trip!.cityKey).eq("externalId", args.externalId))
       .first();
-    if (!place) throw new Error("That place is no longer listed");
+    if (!place) throw new ConvexError("That place is no longer listed");
     const quests = await ctx.db.query("quests").withIndex("by_trip", (q) => q.eq("tripId", args.tripId)).take(80);
     if (quests.some((q) => q.stop.externalId === args.externalId)) return;
-    if (quests.length >= 60) throw new Error("This trip has enough stops");
+    if (quests.length >= 60) throw new ConvexError("This trip has enough stops");
     await ctx.db.insert("quests", { tripId: args.tripId, type: args.type, day: 1, order: await nextOrder(ctx, args.tripId), stop: toStop(place) });
   },
 });
@@ -218,7 +218,7 @@ export const accept = mutation({
       .query("places")
       .withIndex("by_city", (q) => q.eq("cityKey", args.cityKey).eq("externalId", args.externalId))
       .first();
-    if (!city || !place) throw new Error("That place is no longer listed");
+    if (!city || !place) throw new ConvexError("That place is no longer listed");
     let tripId: Id<"trips"> | undefined;
     for (const m of await ctx.db.query("members").withIndex("by_user", (q) => q.eq("userId", user._id)).order("desc").take(30)) {
       if ((await ctx.db.get("trips", m.tripId))?.cityKey !== args.cityKey) continue;
@@ -233,7 +233,7 @@ export const accept = mutation({
     const quests = await ctx.db.query("quests").withIndex("by_trip", (q) => q.eq("tripId", tripId)).take(80);
     const have = quests.find((q) => q.stop.externalId === args.externalId);
     if (have) return { tripId, questId: have._id };
-    if (quests.length >= 60) throw new Error("This trip has enough stops");
+    if (quests.length >= 60) throw new ConvexError("This trip has enough stops");
     const questId = await ctx.db.insert("quests", { tripId, type: "side", day: 1, order: await nextOrder(ctx, tripId), stop: toStop(place) });
     return { tripId, questId };
   },
@@ -246,7 +246,7 @@ export const removeQuest = mutation({
     const quest = await ctx.db.get("quests", args.questId);
     if (!quest || quest.tripId !== args.tripId) return;
     const visited = await ctx.db.query("checkins").withIndex("by_quest_user", (q) => q.eq("questId", args.questId)).first();
-    if (visited) throw new Error("Someone has already checked in here");
+    if (visited) throw new ConvexError("Someone has already checked in here");
     await ctx.db.delete("quests", args.questId);
   },
 });
@@ -261,7 +261,7 @@ export const arrange = mutation({
     const quest = quests.find((q) => q._id === args.questId);
     // Someone else may have removed it a moment ago.
     if (!quest) return;
-    if (!Number.isInteger(args.day) || !Number.isInteger(args.at) || args.day < 1 || args.day > daysOf(trip.startDate, trip.endDate)) throw new Error("That day is not part of the trip");
+    if (!Number.isInteger(args.day) || !Number.isInteger(args.at) || args.day < 1 || args.day > daysOf(trip.startDate, trip.endDate)) throw new ConvexError("That day is not part of the trip");
     const main = quests.filter((q) => q.type === "main" || q._id === quest._id).sort((a, b) => a.day - b.day || a.order - b.order);
     for (const [i, { id, day }] of rearrange(main.map((q) => ({ id: q._id, day: q.day })), quest._id, args.day, args.at).entries()) {
       const old = main.find((q) => q._id === id)!;
@@ -293,10 +293,10 @@ export const swap = mutation({
     const trip = (await ctx.db.get("trips", args.tripId))!;
     const quests = await ctx.db.query("quests").withIndex("by_trip", (q) => q.eq("tripId", args.tripId)).take(80);
     if (!quests.some((q) => q._id === args.questId)) return;
-    if (quests.some((q) => q.stop.externalId === args.externalId)) throw new Error("That place is already on the trip");
+    if (quests.some((q) => q.stop.externalId === args.externalId)) throw new ConvexError("That place is already on the trip");
     const place = await ctx.db.query("places").withIndex("by_city", (q) => q.eq("cityKey", trip.cityKey).eq("externalId", args.externalId)).first();
-    if (!place) throw new Error("That place is no longer listed");
-    if (await ctx.db.query("checkins").withIndex("by_quest_user", (q) => q.eq("questId", args.questId)).first()) throw new Error("Someone has already checked in here");
+    if (!place) throw new ConvexError("That place is no longer listed");
+    if (await ctx.db.query("checkins").withIndex("by_quest_user", (q) => q.eq("questId", args.questId)).first()) throw new ConvexError("Someone has already checked in here");
     await ctx.db.patch("quests", args.questId, { stop: toStop(place) });
   },
 });
@@ -306,10 +306,10 @@ export const setDates = mutation({
   args: { guest, tripId: v.id("trips"), startDate: v.string(), endDate: v.string() },
   handler: async (ctx, args) => {
     const { member } = await requireMember(ctx, args.tripId, args.guest);
-    if (member.role !== "organiser") throw new Error("Only the organiser can change the dates");
+    if (member.role !== "organiser") throw new ConvexError("Only the organiser can change the dates");
     checkDates(args.startDate, args.endDate);
     const trip = (await ctx.db.get("trips", args.tripId))!;
-    if (trip.status === "voting" || trip.building) throw new Error("Start planning again before changing the dates");
+    if (trip.status === "voting" || trip.building) throw new ConvexError("Start planning again before changing the dates");
     const city = await ctx.db.query("cities").withIndex("by_key", (q) => q.eq("key", trip.cityKey)).unique();
     // Giving a free-roaming adventure its dates turns it into a trip that can be planned.
     const planned = trip.roam ? { roam: undefined, status: "planning" as const, name: `${city?.name ?? trip.cityKey} trip` } : {};

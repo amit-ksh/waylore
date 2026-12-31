@@ -11,7 +11,7 @@ export type Scene = {
   selected?: string;
   onPick?: (id: string) => void;
   line?: number[];
-  target?: { lat: number; lng: number };
+  target?: { lat: number; lng: number; radius: number };
   crew?: { id: string; name: string; lat: number; lng: number }[];
 };
 type Inset = { bottom: number; top: number };
